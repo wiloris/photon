@@ -458,7 +458,7 @@ func TestEveryStorageKindEmitted(t *testing.T) {
 		KindConnStart: "dispatcher", KindConnResult: "dispatcher", KindSubBackoff: "dispatcher",
 		KindCallFailed: "dispatcher", KindCallSlow: "dispatcher", KindEventSent: "dispatcher",
 		KindDial: "dispatcher", KindConnClosed: "dispatcher",
-		KindRouteSelected: "Autodial не подключён", KindRouteAttempt: "Autodial не подключён",
+		KindRouteSelected: "dispatcher", KindRouteAttempt: "dispatcher", KindExchangeStage: "dispatcher",
 	}
 	d, _ := New(Config{Capacity: 256, SlowTx: time.Nanosecond})
 	b := openBolt(t)

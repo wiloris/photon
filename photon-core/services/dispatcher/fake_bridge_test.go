@@ -254,6 +254,7 @@ func (c *fakeConn) AcceptUniStream(ctx context.Context) (ports.RecvStream, error
 type recvBytes struct{ r *bytes.Reader }
 
 func (r recvBytes) Read(p []byte) (int, error) { return r.r.Read(p) }
+func (r recvBytes) StopReceiving() error       { return nil }
 
 // sendPush кладёт готовый кадр push в очередь соединения.
 func (c *fakeConn) sendPush(t *testing.T, frame string) {
@@ -323,6 +324,11 @@ type pipeStream struct{ net.Conn }
 
 func (p pipeStream) Close() error { return p.Conn.Close() }
 
+// Abort и StopReceiving (ADR-144): у net.Pipe нет половин — подделка, как и
+// её Close, закрывает трубу целиком.
+func (p pipeStream) Abort() error         { return p.Conn.Close() }
+func (p pipeStream) StopReceiving() error { return p.Conn.Close() }
+
 // timeUnit — базовая единица дедлайнов в тестах. Достаточно велика, чтобы
 // net.Pipe успел отработать на загруженной машине, и достаточно мала, чтобы
 // прогон оставался быстрым.
@@ -362,17 +368,12 @@ func (c *fakeConn) isClosed() bool {
 	return c.closed
 }
 
-// skipSpace — пропуск разделителя "\n" после последнего JSON-кадра (ADR-049 §2).
+// skipSpace — пропуск разделителя после последнего JSON-кадра: ровно один "\n" (ADR-049 §2, поправка
+// 2026-11-02); остальные байты тела, включая пробельные, — данные.
 func skipSpace(r io.Reader) io.Reader {
 	br := bufio.NewReader(r)
-	for {
-		b, err := br.ReadByte()
-		if err != nil {
-			return br
-		}
-		if b != ' ' && b != '\t' && b != '\r' && b != '\n' {
-			_ = br.UnreadByte()
-			return br
-		}
+	if b, err := br.ReadByte(); err == nil && b != '\n' {
+		_ = br.UnreadByte()
 	}
+	return br
 }

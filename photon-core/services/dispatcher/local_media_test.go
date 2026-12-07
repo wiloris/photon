@@ -101,6 +101,12 @@ func mediaDispatcher(t *testing.T) (*Dispatcher, *fakeBridge, *mediaServer) {
 	br := newFakeBridge()
 	ms := newMediaServer()
 	br.mediaStream = ms.serve
+	br.action = func(h map[string]any, _ json.RawMessage) any {
+		if h["action"] != float64(901) {
+			t.Errorf("unexpected action %v", h["action"])
+		}
+		return map[string]any{"ok": true, "data": map[string]any{"public_posting": true, "conversation": map[string]any{"kind": "channel", "conversation_id": "conv1"}}}
+	}
 	d := newTargetless(t, br, nil)
 	setTarget(t, d, `{"endpoint":"bridge.example:4443","session_token":"tok-1"}`)
 	return d, br, ms
@@ -151,7 +157,7 @@ func TestMedia815UploadsFileOverMediaConnection(t *testing.T) {
 		t.Fatal("сервер принял не те байты")
 	}
 	p := ms.payloads[0]
-	if p["conversation_id"] != "conv1" || p["kind"] != "file" || p["name"] != "src.bin" || p["body_length"] != float64(len(data)) {
+	if p["conversation_id"] != "conv1" || p["kind"] != "file" || p["public_only"] != true || p["name"] != "src.bin" || p["body_length"] != float64(len(data)) {
 		t.Fatalf("payload 703: %v", p)
 	}
 	// Медиасоединение — к цели 814 с её токеном, режим action.
@@ -412,4 +418,29 @@ func TestMedia818FailuresLeaveNoFile(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMedia815RefusesPrivateBeforeBody(t *testing.T) {
+	d, br, ms := mediaDispatcher(t)
+	permissions := []string{}
+	br.action = func(_ map[string]any, _ json.RawMessage) any {
+		return map[string]any{"ok": true, "data": map[string]any{"public_posting": false, "conversation": map[string]any{
+			"kind": "group", "visibility": "private", "conversation_id": "conv1", "me": map[string]any{"permissions": permissions},
+		}}}
+	}
+	req := uploadReq815(writeFile(t, []byte("original file")), "op:0")
+	for _, kind := range []string{"file", "avatar"} {
+		req["kind"] = kind
+		env, err := mediaCall(t, d, actionLocalMediaUploadFile, req)
+		if err != nil || env["ok"] != false || len(ms.payloads) != 0 {
+			t.Fatalf("kind %s: %v, %v", kind, env, err)
+		}
+	}
+	permissions = []string{"conversation.update"}
+	req["kind"] = "avatar"
+	env, err := mediaCall(t, d, actionLocalMediaUploadFile, req)
+	if err != nil || env["ok"] != true || len(ms.payloads) != 1 || ms.payloads[0]["kind"] != "avatar" || ms.payloads[0]["public_only"] != true {
+		t.Fatalf("authorized avatar: %v, %v", env, err)
+	}
+
 }

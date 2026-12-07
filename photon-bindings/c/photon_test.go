@@ -68,6 +68,19 @@ func TestCreate_NilConfig(t *testing.T) {
 	}
 }
 
+// ADR «Доверие к серверу» §11.2 через ABI: bridge.tls.trust вместе с insecure_skip_verify — ошибка
+// конфигурации, а не инстанс со стандартной (или отключённой) проверкой. Отказ даёт ParseConfig ещё до
+// разбора корней, поэтому PEM здесь не нужен.
+func TestCreate_TrustWithInsecureRejected(t *testing.T) {
+	h, rc := tsCreate(cstr(t, `{"bridge":{"endpoint":"203.0.113.10:4443","tls":{"insecure_skip_verify":true,"trust":{"roots_pem":["a","b"],"policy_oid":"1.2"}}}}`), false)
+	if rc != tsErrInvalidArgument {
+		t.Fatalf("rc = %d, want PHOTON_ERR_INVALID_ARGUMENT", rc)
+	}
+	if h != nil {
+		t.Fatal("ADR-027/028: handle must be NULL after failed Create")
+	}
+}
+
 func TestCreate_InvalidJSON(t *testing.T) {
 	h, rc := tsCreate(cstr(t, `{not valid json`), false)
 	if rc != tsErrInvalidArgument {
@@ -218,6 +231,7 @@ func TestResultForCoversEveryClass(t *testing.T) {
 		{dispatcher.ClassPermissionDenied, tsErrPermissionDenied, "permission_denied"},
 		{dispatcher.ClassTimeout, tsErrTimeout, "timeout"},
 		{dispatcher.ClassInternal, tsErrInternal, "internal"},
+		{dispatcher.ClassUntrustedServer, tsErrUntrustedServer, "untrusted_server"},
 	}
 	for _, tc := range cases {
 		if got := tsResultFor(tc.class); got != tc.want {
@@ -297,7 +311,7 @@ func TestSendAction_AllKnownActionCodesAreAccepted(t *testing.T) {
 	// отвергаться как INVALID_ACTION — они все валидны, просто пока
 	// не реализованы.
 	h := mustCreate(t, `{}`)
-	for _, code := range []int32{100, 114, 200, 210, 300, 314, 400, 405, 500, 505, 600, 602} {
+	for _, code := range []int32{100, 114, 200, 210, 300, 314, 400, 405, 500, 505, 600, 602, 1314, 1315, 1316, 1317, 1318} {
 		rc, _ := tsSendAction(h, code, cstr(t, `{}`), true)
 		if rc == tsErrInvalidAction {
 			t.Fatalf("action_code %d rejected as INVALID_ACTION, but it exists in enum Action", code)
@@ -426,4 +440,14 @@ func TestSetEventCallback_NilHandleDoesNotPanic(t *testing.T) {
 func TestSetEventCallback_OnValidHandle(t *testing.T) {
 	h := mustCreate(t, `{}`)
 	tsSetEventCallback(h)
+}
+
+// ABI 1.1 (ADR-137 п. 3): новый код — в конце перечисления, прежние значения не сдвинуты, MAJOR тот же.
+func TestABI11_UntrustedServerAppended(t *testing.T) {
+	if tsErrUntrustedServer != 10 || tsErrInvalidAction != 9 || tsErrNotConnected != 5 {
+		t.Fatalf("значения кодов сдвинуты: untrusted=%d invalid_action=%d not_connected=%d", tsErrUntrustedServer, tsErrInvalidAction, tsErrNotConnected)
+	}
+	if tsABIMajor() != 1 || tsABIMinor() != 1 {
+		t.Fatalf("ABI %d.%d, want 1.1", tsABIMajor(), tsABIMinor())
+	}
 }

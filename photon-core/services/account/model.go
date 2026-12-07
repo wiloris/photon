@@ -15,7 +15,7 @@ import (
 	"github.com/wiloris/photon/photon-core/ports"
 )
 
-// PhotonID — публичный постоянный идентификатор аккаунта.
+// PhotonID — внутренний постоянный идентификатор аккаунта.
 // 9 цифр, "000000000"-"999999999", ведущие нули обязательны. Формат
 // и свойства (назначается один раз, не изменяется, не переиспользуется)
 // — см. ADR-018. Не часть ports/ — платформенный, не криптографический
@@ -37,12 +37,20 @@ func generatePhotonID() (PhotonID, error) {
 }
 
 // Account — запись аккаунта. См. docs/account-storage-model.md.
+type LoginMethod struct {
+	Provider string
+	Subject  string
+}
+
 type Account struct {
-	PhotonID  PhotonID
-	Provider  string
-	Subject   string
-	Email     string
-	CreatedAt time.Time
+	Additional          []LoginMethod `json:"additional_methods,omitempty"`
+	AwaitingFirstDevice bool          `json:"awaiting_first_device,omitempty"`
+	RecoveryPublic      []byte        `json:"recovery_public,omitempty"`
+	PhotonID            PhotonID
+	Provider            string
+	Subject             string
+	Email               string
+	CreatedAt           time.Time
 }
 
 // Device — запись устройства, привязанного к Account.
@@ -50,6 +58,7 @@ type Account struct {
 // вызывающей стороне на момент Transport Authentication, см.
 // docs/account-storage-model.md).
 type Device struct {
+	Recovered bool `json:"recovered,omitempty"`
 	DeviceID  string
 	PhotonID  PhotonID
 	PublicKey ports.PublicKey

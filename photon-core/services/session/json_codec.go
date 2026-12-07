@@ -27,6 +27,12 @@ type authFrame struct {
 	SessionToken string `json:"session_token"`
 }
 
+// deviceAuthFrame — вход устройства (docs/device-auth.md §2): []byte кодируется base64 std.
+type deviceAuthFrame struct {
+	DeviceKey []byte `json:"device_key"`
+	DeviceSig []byte `json:"device_sig"`
+}
+
 type modeFrame struct {
 	Mode string `json:"mode"`
 
@@ -57,7 +63,11 @@ type ackFrame struct {
 
 func (JSONCodec) WriteHandshake(w io.Writer, h Handshake) error {
 	enc := json.NewEncoder(w)
-	if err := enc.Encode(authFrame{SessionToken: h.SessionToken}); err != nil {
+	var auth any = authFrame{SessionToken: h.SessionToken}
+	if h.DeviceKey != nil {
+		auth = deviceAuthFrame{DeviceKey: h.DeviceKey, DeviceSig: h.DeviceSig}
+	}
+	if err := enc.Encode(auth); err != nil {
 		return fmt.Errorf("session: write auth frame: %w", err)
 	}
 	if err := enc.Encode(modeFrame{Mode: string(h.Mode), ProtocolVersion: h.ProtocolVersion}); err != nil {
@@ -177,26 +187,21 @@ func (JSONCodec) ReadResponse(r io.Reader) (Response, error) {
 
 // ── Потоковая передача ──────────────────────────────────────────────────────
 
-// skipLeadingWhitespace отбрасывает пробельные байты, которыми JSON разделяет
-// значения.
+// skipFrameSeparator отбрасывает РОВНО ОДИН "\n" — разделитель, который
+// json.Encoder дописывает после кадра ответа.
 //
-// Нужен потому, что json.Encoder дописывает "\n" после каждого значения, а
 // json.Decoder этот разделитель не потребляет: он остаётся в Buffered() и без
-// отбрасывания попал бы В НАЧАЛО тела. Измерено — тело выходило на один байт
-// длиннее отправленного (ADR-049 §2).
-func skipLeadingWhitespace(r io.Reader) io.Reader {
+// отбрасывания попал бы В НАЧАЛО тела — тело выходило на один байт длиннее
+// (ADR-049 §2). Но отбрасывается только он, а не все пробельные байты: тело,
+// которое само начинается с '\n', ' ', '\t' или '\r', иначе теряло бы их и
+// отвергалось как усечённое (найдено сквозным испытанием вложений; та же
+// ошибка была у приёмника exp/engram-photon).
+func skipFrameSeparator(r io.Reader) io.Reader {
 	br := bufio.NewReader(r)
-	for {
-		b, err := br.ReadByte()
-		if err != nil {
-			return br
-		}
-		if b == ' ' || b == '\t' || b == '\r' || b == '\n' {
-			continue
-		}
+	if b, err := br.ReadByte(); err == nil && b != '\n' {
 		_ = br.UnreadByte()
-		return br
 	}
+	return br
 }
 
 func (c JSONCodec) WriteRequestStream(w io.Writer, req Request, body io.Reader) error {
@@ -242,9 +247,9 @@ func (JSONCodec) ReadResponseStream(r io.Reader, sink io.Writer) (Response, erro
 
 	// ГРАНИЦА ТЕЛА. Обе половины обязательны и обе проверены саботажем:
 	// без Buffered() теряется прочитанное декодером впрок (при теле меньше
-	// буфера — всё тело целиком), без отбрасывания пробелов к телу
-	// приклеивается разделитель (ADR-049 §2).
-	body := io.MultiReader(skipLeadingWhitespace(dec.Buffered()), r)
+	// буфера — всё тело целиком), без отбрасывания разделителя к телу
+	// приклеивается "\n" (ADR-049 §2).
+	body := io.MultiReader(skipFrameSeparator(dec.Buffered()), r)
 
 	n, err := io.CopyN(sink, body, f.BodyLength)
 	if err == io.EOF || (err == nil && n != f.BodyLength) {

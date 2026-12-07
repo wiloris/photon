@@ -182,6 +182,9 @@ func Photon_Create(configJSON *C.char, handle **C.PhotonHandle) C.PhotonResult {
 	if err != nil {
 		return C.PHOTON_ERR_INVALID_ARGUMENT
 	}
+	// Движок MLS (ADR-148 §1): корень композиции — здесь. Модуль photon-core его не импортирует (иные версии
+	// golang.org/x/*), диспетчер получает фабрику.
+	cfg.E2EE.NewEngine = newMLSEngine
 
 	// Сети не касается: dispatcher.New строит объекты, подключение
 	// происходит по требованию при первом SendAction (D-1). Обещание
@@ -525,6 +528,9 @@ func resultFor(class dispatcher.Class) C.PhotonResult {
 		return C.PHOTON_ERR_TIMEOUT
 	case dispatcher.ClassInternal:
 		return C.PHOTON_ERR_INTERNAL
+	case dispatcher.ClassUntrustedServer:
+		// ABI 1.1 (ADR-137 п. 3): отказ доверия отличим от «нет сети» — повтор его не исправит.
+		return C.PHOTON_ERR_UNTRUSTED_SERVER
 	}
 	// Недостижимо при исчерпывающем switch выше; молчать нельзя — новый
 	// класс без строки здесь обязан выглядеть как внутренняя ошибка, а не

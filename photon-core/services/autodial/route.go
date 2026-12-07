@@ -2,6 +2,7 @@ package autodial
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"sort"
@@ -41,6 +42,11 @@ type TransportEntry struct {
 
 	// Priority — меньше = раньше пробуется.
 	Priority int
+
+	// Port — порт этого транспорта; пусто — порт endpoint. QUIC — UDP, TCP —
+	// TCP: одинаковый номер не конфликтует, но развёртывание может их
+	// развести.
+	Port string
 }
 
 // Route — один конкретный вариант подключения: транспорт + адрес.
@@ -56,6 +62,9 @@ type Route struct {
 func (r Route) String() string {
 	return fmt.Sprintf("%s/%s→%s", r.TransportName, r.Family, r.Endpoint)
 }
+
+// ErrDNSDisallowed — имя без адресов в Pinned при NoDNS.
+var ErrDNSDisallowed = errors.New("autodial: host is not an address and DNS is disallowed")
 
 // Resolver разрешает хост в набор IP-адресов. Интерфейс, а не прямой
 // вызов net.Resolver, чтобы тесты не зависели от реального DNS.
@@ -88,20 +97,31 @@ func (systemResolver) LookupIP(ctx context.Context, host string) ([]net.IP, erro
 // IPv4. IPv6 первым — не эстетика: в сетях с рабочим IPv6 он обычно даёт
 // прямую связность без NAT, а при неработающем IPv6 следующий маршрут
 // пробуется сразу (см. RFC 8305, тот же мотив).
-func buildRoutes(ctx context.Context, res Resolver, transports []TransportEntry, endpoint ports.Endpoint) ([]Route, error) {
+func buildRoutes(ctx context.Context, res Resolver, pinned map[string][]net.IP, noDNS bool, transports []TransportEntry, endpoint ports.Endpoint) ([]Route, error) {
 	host, port, err := net.SplitHostPort(string(endpoint))
 	if err != nil {
 		return nil, fmt.Errorf("autodial: malformed endpoint %q: %w", endpoint, err)
 	}
 
 	var v6, v4 []net.IP
-	if ip := net.ParseIP(host); ip != nil {
+	if ips, ok := pinned[host]; ok {
+		// Адреса точки из конфигурации — DNS не участвует.
+		for _, ip := range ips {
+			if ip.To4() != nil {
+				v4 = append(v4, ip)
+			} else if ip.To16() != nil {
+				v6 = append(v6, ip)
+			}
+		}
+	} else if ip := net.ParseIP(host); ip != nil {
 		// Уже литеральный адрес — резолвить нечего.
 		if ip.To4() != nil {
 			v4 = append(v4, ip)
 		} else {
 			v6 = append(v6, ip)
 		}
+	} else if noDNS {
+		return nil, fmt.Errorf("%w: %q", ErrDNSDisallowed, host)
 	} else {
 		ips, err := res.LookupIP(ctx, host)
 		if err != nil {
@@ -128,6 +148,10 @@ func buildRoutes(ctx context.Context, res Resolver, transports []TransportEntry,
 
 	var routes []Route
 	for _, te := range sorted {
+		p := port
+		if te.Port != "" {
+			p = te.Port
+		}
 		for _, group := range []struct {
 			fam Family
 			ips []net.IP
@@ -137,7 +161,7 @@ func buildRoutes(ctx context.Context, res Resolver, transports []TransportEntry,
 					TransportName: te.Name,
 					Transport:     te.Transport,
 					Family:        group.fam,
-					Endpoint:      ports.Endpoint(net.JoinHostPort(ip.String(), port)),
+					Endpoint:      ports.Endpoint(net.JoinHostPort(ip.String(), p)),
 				})
 			}
 		}

@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -30,8 +31,54 @@ var googleIssuers = map[string]bool{
 // Adapter — реализация ports.IdentityProvider для Google.
 type Adapter struct {
 	clientID string
-	keys     *keySet
+	// audiences — NewStrictAudiences: допустимые aud (client ID одного развёртывания); пусто — только clientID.
+	audiences map[string]bool
+	keys      *keySet
+	// strict — NewStrict: aud обязателен, iat обязателен и не в будущем (ADR-138).
+	strict bool
 }
+
+// ErrNoClientID — строгий адаптер без client ID: проверять aud не с чем.
+var ErrNoClientID = errors.New("googleoidc: client ID обязателен")
+
+// NewStrict — адаптер для входа устройства Photon Server (ADR-138): без client ID не создаётся (иначе aud не
+// проверяется вовсе — так ведёт себя New), iat обязателен и не позже текущего времени более чем на
+// maxIatSkew. Поведение New не меняется: им пользуется Bridge.
+func NewStrict(clientID string) (*Adapter, error) {
+	return NewStrictAudiences(clientID)
+}
+
+// NewStrictAudiences — NewStrict для развёртывания с несколькими OAuth-клиентами одного оператора: aud токена
+// обязан быть одним из clientIDs. Нужен, когда один сервер принимает вход с разных платформ: у Android
+// (Credential Manager, serverClientId) aud — web client ID, у Desktop (код авторизации с PKCE) — ID клиента
+// типа «Desktop app»; одного значения aud на оба входа не бывает. Пустой список или пустой элемент — ошибка.
+func NewStrictAudiences(clientIDs ...string) (*Adapter, error) {
+	if len(clientIDs) == 0 {
+		return nil, ErrNoClientID
+	}
+	auds := make(map[string]bool, len(clientIDs))
+	for _, id := range clientIDs {
+		if id == "" {
+			return nil, ErrNoClientID
+		}
+		auds[id] = true
+	}
+	a := New(clientIDs[0])
+	a.audiences = auds
+	a.strict = true
+	return a, nil
+}
+
+// audOK — aud токена допустим: один из audiences, иначе равен clientID (пустой clientID у New — без проверки).
+func (a *Adapter) audOK(aud string) bool {
+	if len(a.audiences) > 0 {
+		return a.audiences[aud]
+	}
+	return a.clientID == "" || aud == a.clientID
+}
+
+// maxIatSkew — допуск расхождения часов для iat в строгом режиме.
+const maxIatSkew = 5 * time.Minute
 
 // New создаёт адаптер. clientID — OAuth client ID приложения; claim
 // "aud" токена обязан совпадать с ним (иначе токен мог быть выпущен
@@ -55,13 +102,24 @@ func newForTest(clientID string, httpClient *http.Client, jwksURL string) *Adapt
 var _ ports.IdentityProvider = (*Adapter)(nil)
 
 type jwtClaims struct {
-	Iss           string `json:"iss"`
-	Aud           string `json:"aud"`
-	Sub           string `json:"sub"`
-	Email         string `json:"email"`
-	EmailVerified bool   `json:"email_verified"`
-	Exp           int64  `json:"exp"`
-	Iat           int64  `json:"iat"`
+	Iss           string          `json:"iss"`
+	Aud           string          `json:"aud"`
+	Sub           string          `json:"sub"`
+	Email         string          `json:"email"`
+	EmailVerified bool            `json:"email_verified"`
+	Exp           int64           `json:"exp"`
+	Iat           int64           `json:"iat"`
+	Nonce         string          `json:"nonce"`
+	GivenName     json.RawMessage `json:"given_name"`
+	FamilyName    json.RawMessage `json:"family_name"`
+	DisplayName   json.RawMessage `json:"name"`
+	PictureURL    json.RawMessage `json:"picture"`
+}
+
+func optionalString(raw json.RawMessage) string {
+	var value string
+	_ = json.Unmarshal(raw, &value)
+	return value
 }
 
 type jwtHeader struct {
@@ -96,7 +154,7 @@ func (a *Adapter) VerifyIDToken(ctx context.Context, token string) (ports.Extern
 	if err := json.Unmarshal(headerBytes, &header); err != nil {
 		return ports.ExternalIdentity{}, ports.ErrTokenInvalid
 	}
-	if header.Alg != "RS256" {
+	if header.Alg != "RS256" || header.Kid == "" || len(header.Kid) > 256 {
 		// Порт проверяет только RS256 (то, что реально выдаёт Google).
 		// Отказ, а не попытка поддержать произвольный alg — "none"
 		// или симметричные алгоритмы в JWT исторически были источником
@@ -104,7 +162,7 @@ func (a *Adapter) VerifyIDToken(ctx context.Context, token string) (ports.Extern
 		return ports.ExternalIdentity{}, ports.ErrTokenInvalid
 	}
 
-	pubKey, err := a.keys.get(header.Kid)
+	pubKey, err := a.keys.get(ctx, header.Kid)
 	if err != nil {
 		// Сбой обращения к JWKS — техническая проблема, не "токен неверен".
 		return ports.ExternalIdentity{}, fmt.Errorf("googleoidc: resolve signing key: %w", err)
@@ -133,7 +191,7 @@ func (a *Adapter) VerifyIDToken(ctx context.Context, token string) (ports.Extern
 	if !googleIssuers[claims.Iss] {
 		return ports.ExternalIdentity{}, ports.ErrTokenInvalid
 	}
-	if a.clientID != "" && claims.Aud != a.clientID {
+	if !a.audOK(claims.Aud) {
 		return ports.ExternalIdentity{}, ports.ErrTokenInvalid
 	}
 	if claims.Exp == 0 || time.Now().Unix() >= claims.Exp {
@@ -142,10 +200,23 @@ func (a *Adapter) VerifyIDToken(ctx context.Context, token string) (ports.Extern
 	if claims.Sub == "" {
 		return ports.ExternalIdentity{}, ports.ErrTokenInvalid
 	}
+	if a.strict && (a.clientID == "" || claims.Iat == 0 || time.Unix(claims.Iat, 0).After(time.Now().Add(maxIatSkew))) {
+		return ports.ExternalIdentity{}, ports.ErrTokenInvalid
+	}
 
-	return ports.ExternalIdentity{
-		Provider: "google",
-		Subject:  claims.Sub,
-		Email:    claims.Email,
-	}, nil
+	ext := ports.ExternalIdentity{
+		Provider:    "google",
+		Subject:     claims.Sub,
+		Email:       claims.Email,
+		Nonce:       claims.Nonce,
+		ExpiresAt:   time.Unix(claims.Exp, 0).UTC(),
+		GivenName:   optionalString(claims.GivenName),
+		FamilyName:  optionalString(claims.FamilyName),
+		DisplayName: optionalString(claims.DisplayName),
+		PictureURL:  optionalString(claims.PictureURL),
+	}
+	if claims.Iat != 0 {
+		ext.IssuedAt = time.Unix(claims.Iat, 0).UTC()
+	}
+	return ext, nil
 }

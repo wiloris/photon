@@ -204,7 +204,13 @@ func (c *fakeSubConn) breakPush() { c.breakOnce.Do(func() { close(c.pushBreak) }
 type fakeRecv struct{ r *bytes.Reader }
 
 func (r fakeRecv) Read(p []byte) (int, error) { return r.r.Read(p) }
+func (r fakeRecv) StopReceiving() error       { return nil }
 
 type fakePipeStream struct{ net.Conn }
 
 func (p fakePipeStream) Close() error { return p.Conn.Close() }
+
+// Abort и StopReceiving (ADR-144): у net.Pipe нет половин — подделка, как и
+// её Close, закрывает трубу целиком.
+func (p fakePipeStream) Abort() error         { return p.Conn.Close() }
+func (p fakePipeStream) StopReceiving() error { return p.Conn.Close() }

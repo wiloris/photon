@@ -8,7 +8,6 @@ import (
 	"go/token"
 	"testing"
 
-	"github.com/wiloris/photon/photon-core/services/diag"
 	"github.com/wiloris/photon/photon-core/services/localfeed"
 	"github.com/wiloris/photon/photon-core/services/outbox"
 	"github.com/wiloris/photon/photon-core/services/session"
@@ -38,22 +37,27 @@ var known = map[string]error{
 	"ErrProtocolVersion":     session.ErrProtocolVersion,
 	"ErrModeNotAccepted":     session.ErrModeNotAccepted,
 	"ErrUnknownAction":       session.ErrUnknownAction,
+	"ErrNoChannelBinding":    session.ErrNoChannelBinding,
+	"ErrEnrollRejected":      session.ErrEnrollRejected,
+	"ErrNoDevice":            ErrNoDevice,
 	"ErrNoResourceForAction": session.ErrNoResourceForAction,
-	"ErrLocalAction":         session.ErrLocalAction,
 	"ErrInvalidPayload":      session.ErrInvalidPayload,
 	"ErrMalformedFrame":      session.ErrMalformedFrame,
 	"ErrConnectionLost":      session.ErrConnectionLost,
+	"ErrHandshakeStall":      session.ErrHandshakeStall,
 
 	"ErrNoEndpoint":         ErrNoEndpoint,
 	"ErrClosed":             ErrClosed,
 	"ErrNoStorage":          ErrNoStorage,
 	"ErrStorageUnavailable": ErrStorageUnavailable,
+	"ErrTrustWithTransport": ErrTrustWithTransport,
 
 	// Потоковая передача (DoStream).
 	"ErrStreamDirection":    session.ErrStreamDirection,
 	"ErrBodyLengthRequired": session.ErrBodyLengthRequired,
 	"ErrBodyTruncated":      session.ErrBodyTruncated,
 	"ErrBodyLengthInvalid":  session.ErrBodyLengthInvalid,
+	"ErrBodyTooLarge":       session.ErrBodyTooLarge,
 
 	// Инварианты локальной ленты (ADR-065). Четыре нижних добавлены самим
 	// ADR-065; три верхних существовали с первого среза Phase 12 и были
@@ -71,16 +75,11 @@ var known = map[string]error{
 	"ErrInvalidChannelID":    localfeed.ErrInvalidChannelID,
 
 	// Исходящие (ADR-093, docs/local-actions.md).
-	"ErrInvalidQueue": outbox.ErrInvalidQueue,
-	"ErrInvalidBody":  outbox.ErrInvalidBody,
-	"ErrInvalidLease": outbox.ErrInvalidLease,
-	"ErrUnknownOp":    outbox.ErrUnknownOp,
-
-	// Диагностика (ADR-130 §2.7).
-	"ErrInvalidCursor":   diag.ErrInvalidCursor,
-	"ErrInvalidLimit":    diag.ErrInvalidLimit,
-	"ErrInvalidCapacity": diag.ErrInvalidCapacity,
-	"ErrStateConflict":   outbox.ErrStateConflict,
+	"ErrInvalidQueue":  outbox.ErrInvalidQueue,
+	"ErrInvalidBody":   outbox.ErrInvalidBody,
+	"ErrInvalidLease":  outbox.ErrInvalidLease,
+	"ErrUnknownOp":     outbox.ErrUnknownOp,
+	"ErrStateConflict": outbox.ErrStateConflict,
 }
 
 // resultNotError — sentinel'ы, которые наружу выходят РЕЗУЛЬТАТОМ действия,
@@ -103,8 +102,6 @@ func TestT8_ClassifyCoversEverySentinel(t *testing.T) {
 	names = append(names, sentinelNames(t, "../localfeed/segments.go")...)
 	names = append(names, sentinelNames(t, "../localfeed/catalog.go")...)
 	names = append(names, sentinelNames(t, "../outbox/outbox.go")...)
-	// diag — с ADR-130 §2.7: курсор и лимит 820 доходят до границы ABI.
-	names = append(names, sentinelNames(t, "../diag/diag.go")...)
 
 	for _, name := range names {
 		if _, isResult := resultNotError[name]; isResult {
@@ -181,7 +178,6 @@ func TestClassifyMapping(t *testing.T) {
 	}{
 		{session.ErrUnknownAction, ClassInvalidAction},
 		{session.ErrNoResourceForAction, ClassInvalidAction},
-		{session.ErrLocalAction, ClassInvalidAction},
 		{session.ErrInvalidPayload, ClassInvalidArgument},
 		{ErrNoEndpoint, ClassNotConnected},
 		{session.ErrNotReady, ClassNotConnected},

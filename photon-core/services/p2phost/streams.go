@@ -100,9 +100,15 @@ type uniReader struct{ ports.RecvStream }
 func (uniReader) Write([]byte) (int, error) { return 0, errors.New("p2phost: receive-only stream") }
 func (uniReader) Close() error              { return nil }
 
+// Abort — у принимающей половины нет отправки, прерывать нечего (ADR-144).
+func (uniReader) Abort() error { return nil }
+
 type uniWriter struct{ ports.SendStream }
 
 func (uniWriter) Read([]byte) (int, error) { return 0, io.EOF }
+
+// StopReceiving — у отправляющей половины нет приёма, отказываться не от чего (ADR-144).
+func (uniWriter) StopReceiving() error { return nil }
 
 // startStreams запускается, когда поток по умолчанию готов: объявить себя и
 // слушать объявления собеседника.

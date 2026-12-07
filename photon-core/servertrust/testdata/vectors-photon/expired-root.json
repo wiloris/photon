@@ -1,0 +1,123 @@
+{
+  "format": "photon-server-trust-vectors/1",
+  "test_only": "ТОЛЬКО ДЛЯ ТЕСТОВ. Корни, промежуточные и листы созданы генератором servertrust/gen_test.go; закрытые ключи не сохранялись. Не использовать как рабочие.",
+  "roots": [
+    "-----BEGIN CERTIFICATE-----\nMIIBiDCCAS+gAwIBAgIQAK5isgAyAQBnuxzu5fkqPDAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhQSE9UT04gVEVTVCBPTkxZIHJvb3QgUjEwHhcNMjUxMTAxMDAwMDAw\nWhcNNDYxMDI3MDAwMDAwWjAjMSEwHwYDVQQDExhQSE9UT04gVEVTVCBPTkxZIHJv\nb3QgUjEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASKO+VfMOSq435C11s7n6Hf\n7DrJ9KUqx7NaVP4awvdKqrKqdfB5bCD0MzFzJPenXJ3LdXijP1xe1gEdKOoJd3cK\no0UwQzAOBgNVHQ8BAf8EBAMCAQYwEgYDVR0TAQH/BAgwBgEB/wIBAjAdBgNVHQ4E\nFgQUGV3UUQ3hXNiuO6/GKq+mBiim3c8wCgYIKoZIzj0EAwIDRwAwRAIgCUgs3l+V\nNKkezFM5PSVYi/3Zq/Rh96k9+mBh5WMSTncCIG8GOe8qvos4fgHJeU2827m923Gf\ndjyjRd+YUg+veC5j\n-----END CERTIFICATE-----\n",
+    "-----BEGIN CERTIFICATE-----\nMIIBiTCCAS6gAwIBAgIPNxxyqLcDmfg8WhsVjw1LMAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGFBIT1RPTiBURVNUIE9OTFkgcm9vdCBSMjAeFw0yNTExMDEwMDAwMDBa\nFw00NjEwMjcwMDAwMDBaMCMxITAfBgNVBAMTGFBIT1RPTiBURVNUIE9OTFkgcm9v\ndCBSMjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABO8v3xn6/3Ykonm/iD0MeACo\nNOrphYkxck80pNXCF8ws59uM80eusHQpx7pHr3z+OqngHhAZZmCi6/58HzY8oA6j\nRTBDMA4GA1UdDwEB/wQEAwIBBjASBgNVHRMBAf8ECDAGAQH/AgECMB0GA1UdDgQW\nBBR98kPA0aGkGbxp9g5BSJkkA43N8jAKBggqhkjOPQQDAgNJADBGAiEAtlBX8QiU\nvbw0WEf55EINF1axk9IZQPXgFvdgIQ+EcOwCIQC5JuLYte/5mS5S58tFwHtkDOG0\nBJKUARL/AQbcp7ZBDg==\n-----END CERTIFICATE-----\n",
+    "-----BEGIN CERTIFICATE-----\nMIIBmTCCAT+gAwIBAgIQAM2eGsxpJldt9d7NDiKlFDAKBggqhkjOPQQDAjArMSkw\nJwYDVQQDEyBQSE9UT04gVEVTVCBPTkxZIHJvb3QgUjMtZXhwaXJlZDAeFw0yNTEx\nMDEwMDAwMDBaFw0yNjEwMzEwMDAwMDBaMCsxKTAnBgNVBAMTIFBIT1RPTiBURVNU\nIE9OTFkgcm9vdCBSMy1leHBpcmVkMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE\nFNXkFqQ6XiqQ9FXrL7ntV81CQbkuk5rmlbYH8ywmG/XHwX/Wf6y0AQvWtfKcbIOX\n7CbMIlMxBw0okMTWEfknAaNFMEMwDgYDVR0PAQH/BAQDAgEGMBIGA1UdEwEB/wQI\nMAYBAf8CAQIwHQYDVR0OBBYEFBxagbp6PTS58OSCp8f+N3zKlK/CMAoGCCqGSM49\nBAMCA0gAMEUCIFVmwU2Z7N0oiVla4k/lnz0UVHtCfzURU1wm881iLyLcAiEAzsct\nmfVEZcC9/gWd/YgtLLBtZhBFaxfAK3UQRjEk5vo=\n-----END CERTIFICATE-----\n"
+  ],
+  "endpoints": {
+    "bridge": "1.3.6.1.4.1.32473.1.1",
+    "enstor": "1.3.6.1.4.1.32473.1.2"
+  },
+  "certs": {
+    "I_via_expired": "-----BEGIN CERTIFICATE-----\nMIIB8DCCAZagAwIBAgIPRpCCf4ytjuF3EftOXvgeMAoGCCqGSM49BAMCMCsxKTAn\nBgNVBAMTIFBIT1RPTiBURVNUIE9OTFkgcm9vdCBSMy1leHBpcmVkMB4XDTI2MTAw\nMjAwMDAwMFoXDTMxMTAzMTAwMDAwMFowMjEwMC4GA1UEAwwnUEhPVE9OIFRFU1Qg\nT05MWSBJX2JyaWRnZSBieSBSMy1leHBpcmVkMFkwEwYHKoZIzj0CAQYIKoZIzj0D\nAQcDQgAE/qIqDGJSXzIh4V/XgFLGmG3c4s3HgGi0By3dETHvv5KM7qfg/lDyAGij\nTTN0Zqy3hEMPVsK61ReiJQSS8WyewaOBlTCBkjAOBgNVHQ8BAf8EBAMCAQYwEwYD\nVR0lBAwwCgYIKwYBBQUHAwEwEgYDVR0TAQH/BAgwBgEB/wIBADAdBgNVHQ4EFgQU\ngOZzFespYxQbYQnSbYofEzoQoiswHwYDVR0jBBgwFoAUHFqBuno9NLnw5IKnx/43\nfMqUr8IwFwYDVR0gBBAwDjAMBgorBgEEAYH9WQEBMAoGCCqGSM49BAMCA0gAMEUC\nIEY2Dk0zvaA3PK5kz+BAg1i0wlsDw5vutDqmbVEhyIi3AiEAtcAqIWBaAiWFxLtH\n9lrgUPcvGqATx7fKUyPSCPrfaJk=\n-----END CERTIFICATE-----\n",
+    "L_via_expired": "-----BEGIN CERTIFICATE-----\nMIIB5zCCAYygAwIBAgIPdRF0pbDK+wyH4mKz2SrSMAoGCCqGSM49BAMCMDIxMDAu\nBgNVBAMMJ1BIT1RPTiBURVNUIE9OTFkgSV9icmlkZ2UgYnkgUjMtZXhwaXJlZDAe\nFw0yNjEwMzEwMDAwMDBaFw0yNjEyMTUwMDAwMDBaMDYxNDAyBgNVBAMTK1BIT1RP\nTiBURVNUIE9OTFkgbGVhZiBicmlkZ2UgdmlhIFIzLWV4cGlyZWQwWTATBgcqhkjO\nPQIBBggqhkjOPQMBBwNCAAShV8Ml9V2XybX8bQGK8uBqJ/7pc14oA5JLpRBsDFyW\nVfnHfHy/OZ8r8GS4LqxMic7vEURvh68tI2dTLuGWIfLxo4GAMH4wDgYDVR0PAQH/\nBAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMAwGA1UdEwEB/wQCMAAwHwYDVR0j\nBBgwFoAUgOZzFespYxQbYQnSbYofEzoQoiswDwYDVR0RBAgwBocEywBxCjAXBgNV\nHSAEEDAOMAwGCisGAQQBgf1ZAQEwCgYIKoZIzj0EAwIDSQAwRgIhAN7Kq1zk8BGF\ncHN8OxFa0eb2F5sD5u9rhl3nugb2WsuMAiEAqXx7bh7GGQTH0a4aIorkfmDaFSOv\nfHEJ3QIrNNjegqE=\n-----END CERTIFICATE-----\n"
+  },
+  "envelopes": {
+    "p6_R1R2": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=\",\"signatures\":[{\"sig\":\"MEQCIF0JBleTwt9G61ApnvJX9MBv0GDn6ajYi4SxLo2JGUSFAiAE7qwEwOSzehcv8C/zCxJA35z37kkb9ssEHUoxWuzk7A==\"},{\"sig\":\"MEYCIQDlr0mAJDJ/9f8KWU20bbOsPYpUXr6O4SbU5o4kFKZyMQIhAOIdBGPvza9M45Vuar36YIRKmBjkHKM7+8DgaTb7tCfp\"}]}",
+    "p6_R1R3e": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=\",\"signatures\":[{\"sig\":\"MEYCIQD2Dt3F/2SytaZbALbfPSFpyGFhIqU9oFVnjTz5FKq3+AIhAORqyhTxmqi9uHpuTYbw5IWxuBxo+SvpX/AGnYE7v1x8\"},{\"sig\":\"MEYCIQDogHI9bNRn1cUmVa19j5r/c4lT8odA6QGj0a+kRwI6WwIhAPMqbN0ZXIEmWlcEkLtMCYVJpjRlMDPPzq5p2BAutE6P\"}]}"
+  },
+  "vectors": [
+    {
+      "name": "x01-chain-expired-root",
+      "why": "якорь истёк, промежуточный и лист действительны — отказ (Go и Android обязаны совпасть; Java PKIX без явной проверки принял бы)",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_via_expired",
+            "I_via_expired"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "validity"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      }
+    },
+    {
+      "name": "x02-status-expired-root-not-counted",
+      "why": "подпись истёкшего корня не считается: R1+R3e — один корень",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "p6_R1R3e",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "status:5"
+        }
+      ],
+      "final_state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      }
+    },
+    {
+      "name": "x03-status-valid-roots",
+      "why": "R1+R2 действительны",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "p6_R1R2",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        }
+      ],
+      "final_state": {
+        "version": 6,
+        "payload_b64": "eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY",
+          "hWkGFCH-fp1PwCCJvyzQo7hDr3Wvq5dyfQ1Aw4dzDNE"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T23:00:00Z"
+      }
+    }
+  ]
+}

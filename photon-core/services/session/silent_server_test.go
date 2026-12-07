@@ -35,7 +35,7 @@ func (c *silentConn) OpenStream(context.Context) (ports.Stream, error) {
 	c.mu.Lock()
 	c.pipes = append(c.pipes, cli, srv)
 	c.mu.Unlock()
-	return cli, nil
+	return pipeStream{cli}, nil
 }
 func (c *silentConn) AcceptStream(context.Context) (ports.Stream, error)        { return nil, io.EOF }
 func (c *silentConn) OpenUniStream(context.Context) (ports.SendStream, error)   { return nil, io.EOF }

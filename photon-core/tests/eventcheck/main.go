@@ -25,7 +25,7 @@ import (
 )
 
 var (
-	addr      = flag.String("addr", "bridge.example.net:4443", "адрес Bridge")
+	addr      = flag.String("addr", "127.0.0.1:4443", "адрес Bridge")
 	sessionID = flag.String("session", "", "Session ID Mattermost (обязателен)")
 	channelID = flag.String("channel", "", "канал для тестовых постов (обязателен)")
 	insecure  = flag.Bool("insecure", false, "не проверять сертификат")

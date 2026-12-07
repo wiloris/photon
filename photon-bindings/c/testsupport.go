@@ -146,6 +146,7 @@ var (
 	tsErrNotConnected     = int(C.PHOTON_ERR_NOT_CONNECTED)
 	tsErrPermissionDenied = int(C.PHOTON_ERR_PERMISSION_DENIED)
 	tsErrTimeout          = int(C.PHOTON_ERR_TIMEOUT)
+	tsErrUntrustedServer  = int(C.PHOTON_ERR_UNTRUSTED_SERVER)
 )
 
 // tsResultFor открывает resultFor тестам, не таща в них типы C.

@@ -204,7 +204,7 @@ func TestWriteRequestStreamEmitsFramesThenBody(t *testing.T) {
 	if err := dec.Decode(&pl); err != nil {
 		t.Fatalf("payload: %v", err)
 	}
-	got, err := io.ReadAll(io.MultiReader(skipLeadingWhitespace(dec.Buffered()), src))
+	got, err := io.ReadAll(io.MultiReader(skipFrameSeparator(dec.Buffered()), src))
 	if err != nil {
 		t.Fatalf("body: %v", err)
 	}
@@ -362,5 +362,22 @@ func TestDoStreamSurfacesServerRejection(t *testing.T) {
 	}
 	if got.Len() != 0 {
 		t.Fatal("после отказа тело читаться не должно")
+	}
+}
+
+// Тело, которое само начинается с пробельных байтов: отбрасывается РОВНО ОДИН разделитель "\n" после кадра, а не
+// все пробельные. Иначе файл, начинающийся с '\n', ' ', '\t' или '\r', приходил короче на эти байты и отвергался
+// как усечённый (найдено сквозным испытанием вложений на Photon Server).
+func TestReadResponseStreamKeepsLeadingWhitespaceOfBody(t *testing.T) {
+	for _, lead := range []string{"\n", " ", "\t", "\r\n", "\n\n x"} {
+		want := append([]byte(lead), bodyOf(64)...)
+		r := serverFrames(t, okResp(len(want)), want)
+		var got bytes.Buffer
+		if _, err := jc.ReadResponseStream(r, &got); err != nil {
+			t.Fatalf("тело с %q в начале: %v", lead, err)
+		}
+		if !bytes.Equal(got.Bytes(), want) {
+			t.Fatalf("тело с %q в начале: получено %d из %d", lead, got.Len(), len(want))
+		}
 	}
 }

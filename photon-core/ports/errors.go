@@ -94,3 +94,16 @@ var (
 	// См. ADR-033.
 	ErrUnknownCaller = errors.New("ports: unknown caller")
 )
+
+// Ошибки потока (ADR-144, docs/stream-contract.md §3).
+var (
+	// ErrStreamAborted — поток прерван: локально (Abort, StopReceiving) или
+	// удалённой стороной там, где транспорт прерывание различает.
+	ErrStreamAborted = errors.New("ports: stream aborted")
+
+	// ErrConnectionClosed — операция над потоком не удалась, потому что
+	// соединение закрыто или потеряно. Никогда не io.EOF: конец данных и
+	// смерть соединения — разные события. Исходная ошибка транспорта
+	// остаётся в цепочке.
+	ErrConnectionClosed = errors.New("ports: connection closed")
+)

@@ -38,7 +38,7 @@ import (
 )
 
 var (
-	addr      = flag.String("addr", "bridge.example.net:4443", "адрес Bridge")
+	addr      = flag.String("addr", "127.0.0.1:4443", "адрес Bridge")
 	sessionID = flag.String("session", "", "Session ID Mattermost")
 	channelID = flag.String("channel", "", "канал")
 	dbPath    = flag.String("db", "", "файл локального хранилища (для -reconcile)")

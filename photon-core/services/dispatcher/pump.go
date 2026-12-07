@@ -119,6 +119,7 @@ func (d *Dispatcher) pump(sink EventSink) {
 		cctx, cancel := context.WithTimeout(gctx, d.cfg.ConnectTimeout)
 		t0 := d.diag.ConnStart(diag.ConnSubscribe)
 		err = sub.Connect(cctx)
+		d.startTrustRefresh() // как в connectOnce: после первой попытки при любом исходе
 		d.diag.ConnResult(diag.ConnSubscribe, t0, Classify(err).String(), err == nil)
 		cancel()
 		if err != nil {
@@ -134,10 +135,16 @@ func (d *Dispatcher) pump(sink EventSink) {
 		// Успех сбрасывает паузу: следующий обрыв не должен наследовать
 		// длину предыдущей серии неудач.
 		backoff, failures = d.cfg.EventBackoffMin, 0
+		d.mu.Lock()
+		d.sub = sub
+		d.mu.Unlock()
 		sink(eventConnected())
 		d.diag.EventSent(diag.EventConnected)
 
 		lost := d.receive(gctx, sub, sink)
+		d.mu.Lock()
+		d.sub = nil
+		d.mu.Unlock()
 		if lost {
 			sink(eventNetworkChanged())
 			d.diag.EventSent(diag.EventNetworkChanged)
@@ -212,9 +219,11 @@ func (d *Dispatcher) newSubscription(t subTarget) (*session.Session, error) {
 		DiagConn:     diag.ConnSubscribe,
 		Endpoint:     t.endpoint,
 		SessionToken: t.token,
+		Device:       d.deviceFor(t.token),
 		// mode фиксируется на СОЕДИНЕНИЕ, а не на стрим (bridge-session.md
 		// §2.4): получить push по action-соединению нельзя.
-		Mode: session.ModeSubscribe,
+		Mode:           session.ModeSubscribe,
+		HandshakeStall: d.cfg.RouteTimeout,
 	})
 }
 
@@ -226,7 +235,7 @@ func (d *Dispatcher) newSubscription(t subTarget) (*session.Session, error) {
 // ждать её длину — ровно то зависание, от которого защищает порядок Close
 // (отмена строго до ожидания).
 func (d *Dispatcher) backoffWait(ctx context.Context, backoff *time.Duration) bool {
-	t := time.NewTimer(*backoff)
+	t := time.NewTimer(session.Jitter(*backoff))
 	defer t.Stop()
 
 	if next := *backoff * 2; next > d.cfg.EventBackoffMax {

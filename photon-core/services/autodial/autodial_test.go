@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -32,6 +33,8 @@ type fakeTransport struct {
 	// (имитация «чёрной дыры»: пакеты уходят, ответа нет).
 	blockUntilCtx bool
 	closed        bool
+	// failWith — ошибка отказа вместо отказа соединения.
+	failWith error
 }
 
 func newFakeTransport(name string) *fakeTransport {
@@ -58,7 +61,12 @@ func (f *fakeTransport) Connect(ctx context.Context, ep ports.Endpoint) (ports.C
 		}
 	}
 	if fail {
-		return nil, errors.New(f.name + ": connection refused")
+		// Как у настоящего сокета: отказ соединения — *net.OpError, ошибка
+		// доступности, после которой лестница идёт дальше.
+		if f.failWith != nil {
+			return nil, f.failWith
+		}
+		return nil, &net.OpError{Op: "dial", Net: f.name, Err: syscall.ECONNREFUSED}
 	}
 	return &fakeConnection{endpoint: ep, via: f.name}, nil
 }

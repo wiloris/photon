@@ -14,9 +14,13 @@ import (
 	"github.com/wiloris/photon/photon-core/ports"
 	photonpb "github.com/wiloris/photon/photon-core/protobuf"
 	"github.com/wiloris/photon/photon-core/services/diag"
+	"github.com/wiloris/photon/photon-core/services/e2ee"
+	"github.com/wiloris/photon/photon-core/services/hashtags"
 	"github.com/wiloris/photon/photon-core/services/localfeed"
+	"github.com/wiloris/photon/photon-core/services/media"
 	"github.com/wiloris/photon/photon-core/services/outbox"
 	"github.com/wiloris/photon/photon-core/services/session"
+	"github.com/wiloris/photon/photon-core/services/truststore"
 )
 
 /*
@@ -61,7 +65,11 @@ const (
 //
 //	1 — photon.localfeed (ADR-064)
 //	2 — photon.outbox (ADR-093 §2.8)
-const storageSchemaVersion = 2
+//	3 — photon.servertrust (ADR «Доверие к серверу» §4.7)
+//	4 — photon.e2ee (ADR-148 §3)
+//	5 — photon.media (ADR-150)
+//	6 — photon.hashtags (ADR-151)
+const storageSchemaVersion = 6
 
 // openStorage открывает локальное хранилище по конфигурации.
 //
@@ -104,6 +112,25 @@ func openStorage(cfg Config, dg *diag.Diag) (ports.Storage, bool, error) {
 				return e
 			},
 		},
+		{
+			// v3: состояние доверия к серверу (ADR «Доверие к серверу» §4.7); данные не трогаются.
+			Version: 3,
+			Up: func(tx *bolt.Tx) error {
+				_, e := tx.CreateBucketIfNotExists([]byte(truststore.Namespace))
+				return e
+			},
+		},
+		{
+			// v4: состояние E2EE (ADR-148 §3); прежние данные не трогаются.
+			Version: 4,
+			Up: func(tx *bolt.Tx) error {
+				_, e := tx.CreateBucketIfNotExists([]byte(e2ee.Namespace))
+				return e
+			},
+		},
+		{Version: 5, Up: func(tx *bolt.Tx) error { _, err := tx.CreateBucketIfNotExists([]byte(media.Namespace)); return err }},
+		// v6: приватный индекс тегов (ADR-151) — одноразовая проекция; прежние данные не трогаются.
+		{Version: 6, Up: func(tx *bolt.Tx) error { _, err := tx.CreateBucketIfNotExists([]byte(hashtags.Namespace)); return err }},
 	})
 	if err != nil {
 		class := "failed"
@@ -177,17 +204,56 @@ type feedPageRequest struct {
 // различать, откуда пришли данные, — форма конверта {ok,data,error} одна
 // (ADR-038, ADR-064 п. 2.4).
 func (d *Dispatcher) localAction(ctx context.Context, action int32, payload []byte) ([]byte, error) {
-	// P2P-исполнитель от хранилища не зависит (ADR-116 §3).
+	if action == 890 || action == 891 {
+		return d.mediaViewAction(ctx, action, payload)
+	}
+	if isHashtagsAction(action) {
+		return d.hashtagsAction(ctx, action, payload)
+	}
+	if action == int32(photonpb.Action_ACTION_LOCAL_MEDIA_GALLERY_PAGE) {
+		return d.mediaGalleryAction(ctx, payload)
+	}
+	if action >= 884 && action <= 887 {
+		return d.mediaCacheAction(ctx, action, payload)
+	}
+	if (action >= 876 && action <= 883) || action == 888 {
+		return d.mediaTaskAction(ctx, action, payload)
+	}
+	if action == actionLocalMediaSend || action == actionLocalMediaCancelPublication {
+		return d.mediaPublicationAction(ctx, action, payload)
+	}
+	if isMediaSourceAction(action) {
+		return d.mediaSourceAction(ctx, action, payload)
+	}
+	// P2P-исполнитель (ADR-116 §3.3) — своя сеть, хранилище не нужно.
 	if action >= actionP2POffer && action <= actionP2PStreamClose {
 		return d.p2pAction(ctx, action, payload)
 	}
-	// Диагностика (ADR-130 §2.7) не зависит ни от хранилища, ни от Bridge.
+	// Диагностика (ADR-130) не зависит ни от хранилища, ни от сети.
 	if isDiagAction(action) {
 		return d.diagAction(action, payload)
 	}
 	// Цель подписки от хранилища тоже не зависит (ADR-123 §2.3).
 	if action == actionLocalEventsTarget {
 		return d.eventsTarget(payload)
+	}
+	if action == int32(photonpb.Action_ACTION_LOCAL_NETWORK_CHANGED) {
+		d.networkChanged()
+		return []byte(`{"ok":true}`), nil
+	}
+	// Регистрация устройства (ADR-136) — хранилище не нужно, нужна сеть.
+	if action == actionLocalDeviceEnroll {
+		return d.deviceEnroll(ctx, payload)
+	}
+	if action == actionLocalDeviceEnrollChallenge {
+		return d.deviceEnrollChallenge(ctx, payload)
+	}
+	if action == actionLocalDeviceEnrollStatus {
+		return d.deviceEnrollStatus(ctx)
+	}
+	// E2EE (ADR-148) — своё хранилище (namespace photon.e2ee инстанса) и сессия инстанса.
+	if isE2EEAction(action) {
+		return d.e2eeAction(ctx, action, payload)
 	}
 	// Передача файла вложения (ADR-124 M1) — тоже: хранилище ей не нужно.
 	if isMediaFileAction(action) {

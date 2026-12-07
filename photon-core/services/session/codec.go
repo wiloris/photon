@@ -53,9 +53,11 @@ func statusForMode(m Mode) string {
 
 // Handshake — то, что клиент сообщает о себе при подключении.
 type Handshake struct {
-	SessionToken    string
-	Mode            Mode
-	ProtocolVersion uint32
+	SessionToken string
+	// DeviceKey, DeviceSig — вход устройства (docs/device-auth.md §2) вместо SessionToken.
+	DeviceKey, DeviceSig []byte
+	Mode                 Mode
+	ProtocolVersion      uint32
 }
 
 // HandshakeAck — ответ сервера на handshake.

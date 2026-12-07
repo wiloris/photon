@@ -37,6 +37,8 @@ type pipeStream struct {
 
 func (p *pipeStream) Read(b []byte) (int, error)  { return p.r.Read(b) }
 func (p *pipeStream) Write(b []byte) (int, error) { return p.w.Write(b) }
+func (p *pipeStream) Abort() error                { return p.w.Close() }
+func (p *pipeStream) StopReceiving() error        { return p.r.Close() }
 
 // Close рвёт ОБА конца.
 //
@@ -60,6 +62,8 @@ type chunkedStream struct{ inner ports.Stream }
 
 func (c *chunkedStream) Read(b []byte) (int, error) { return c.inner.Read(b) }
 func (c *chunkedStream) Close() error               { return c.inner.Close() }
+func (c *chunkedStream) Abort() error               { return c.inner.Abort() }
+func (c *chunkedStream) StopReceiving() error       { return c.inner.StopReceiving() }
 func (c *chunkedStream) Write(b []byte) (int, error) {
 	if len(b) < 2 {
 		return c.inner.Write(b)

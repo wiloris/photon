@@ -20,10 +20,16 @@ type testPair struct {
 	server ports.Connection
 }
 
-// newPair поднимает TCP-листенер, соединяется с ним и оборачивает обе
-// стороны в мультиплексор.
+// newPair поднимает TCP-листенер, соединяется с ним по TLS и оборачивает
+// обе стороны в мультиплексор.
 func newPair(t *testing.T) *testPair {
 	t.Helper()
+	return newPairLimits(t, Limits{}, Limits{})
+}
+
+func newPairLimits(t *testing.T, clientLim, serverLim Limits) *testPair {
+	t.Helper()
+	tc := newTestTLS(t)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -37,10 +43,14 @@ func newPair(t *testing.T) *testPair {
 		if err != nil {
 			return
 		}
-		srvCh <- Accept(nc)
+		c, err := Server(context.Background(), nc, tc.server, serverLim)
+		if err != nil {
+			return
+		}
+		srvCh <- c
 	}()
 
-	tr := New(Config{})
+	tr := New(Config{TLSConfig: tc.client, Limits: clientLim})
 	t.Cleanup(func() { tr.Close() })
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -508,7 +518,7 @@ func TestConnect_AfterTransportClose(t *testing.T) {
 	}
 	defer ln.Close()
 
-	tr := New(Config{})
+	tr := New(Config{TLSConfig: newTestTLS(t).client})
 	tr.Close()
 
 	if _, err := tr.Connect(context.Background(), ports.Endpoint(ln.Addr().String())); err == nil {
@@ -517,7 +527,7 @@ func TestConnect_AfterTransportClose(t *testing.T) {
 }
 
 func TestConnect_UnreachableEndpoint(t *testing.T) {
-	tr := New(Config{})
+	tr := New(Config{TLSConfig: newTestTLS(t).client})
 	defer tr.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -529,7 +539,7 @@ func TestConnect_UnreachableEndpoint(t *testing.T) {
 }
 
 func TestConnect_RespectsCancelledContext(t *testing.T) {
-	tr := New(Config{})
+	tr := New(Config{TLSConfig: newTestTLS(t).client})
 	defer tr.Close()
 
 	ctx, cancel := context.WithCancel(context.Background())

@@ -24,6 +24,9 @@ const (
 	frameData  frameType = 0x02
 	frameFin   frameType = 0x03
 	frameReset frameType = 0x04
+	// framePing — keep-alive: stream_id 0, без флагов и данных. Любой
+	// принятый кадр продлевает простой соединения.
+	framePing frameType = 0x05
 )
 
 func (t frameType) String() string {
@@ -36,6 +39,8 @@ func (t frameType) String() string {
 		return "FIN"
 	case frameReset:
 		return "RESET"
+	case framePing:
+		return "PING"
 	default:
 		return fmt.Sprintf("UNKNOWN(0x%02x)", uint8(t))
 	}
@@ -54,6 +59,7 @@ var (
 	errBadFlags     = errors.New("tcp: flags must be zero for this frame type")
 	errFrameTooBig  = errors.New("tcp: frame length exceeds maximum")
 	errZeroStreamID = errors.New("tcp: stream_id 0 is not allowed")
+	errBadPing      = errors.New("tcp: PING must have stream_id 0 and no payload")
 )
 
 type frame struct {
@@ -103,7 +109,7 @@ func decodeFrame(r io.Reader) (frame, error) {
 
 	typ := frameType(hdr[1])
 	switch typ {
-	case frameOpen, frameData, frameFin, frameReset:
+	case frameOpen, frameData, frameFin, frameReset, framePing:
 	default:
 		return frame{}, fmt.Errorf("%w: 0x%02x", errBadType, hdr[1])
 	}
@@ -121,11 +127,17 @@ func decodeFrame(r io.Reader) (frame, error) {
 	}
 
 	streamID := binary.BigEndian.Uint32(hdr[4:8])
+	length := binary.BigEndian.Uint32(hdr[8:12])
+	if typ == framePing {
+		if streamID != 0 || length != 0 {
+			return frame{}, errBadPing
+		}
+		return frame{typ: framePing}, nil
+	}
 	if streamID == 0 {
 		return frame{}, errZeroStreamID
 	}
 
-	length := binary.BigEndian.Uint32(hdr[8:12])
 	if length > maxFrameSize {
 		// Критично: возвращаемся ДО выделения памяти.
 		return frame{}, fmt.Errorf("%w: %d > %d", errFrameTooBig, length, maxFrameSize)
@@ -150,5 +162,6 @@ func isProtocolError(err error) bool {
 		errors.Is(err, errBadReserved) ||
 		errors.Is(err, errBadFlags) ||
 		errors.Is(err, errFrameTooBig) ||
-		errors.Is(err, errZeroStreamID)
+		errors.Is(err, errZeroStreamID) ||
+		errors.Is(err, errBadPing)
 }

@@ -1,0 +1,383 @@
+{
+  "format": "engram-server-trust-vectors/1",
+  "test_only": "ТОЛЬКО ДЛЯ ТЕСТОВ. Корни, промежуточные и листы созданы генератором servertrust/gen_test.go; закрытые ключи не сохранялись. Не использовать как рабочие.",
+  "roots": [
+    "-----BEGIN CERTIFICATE-----\nMIIBhzCCAS6gAwIBAgIPOJMtXbCcIobD/+KhjmgDMAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGEVOR1JBTSBURVNUIE9OTFkgcm9vdCBSMTAeFw0yNTExMDEwMDAwMDBa\nFw00NjEwMjcwMDAwMDBaMCMxITAfBgNVBAMTGEVOR1JBTSBURVNUIE9OTFkgcm9v\ndCBSMTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABA2ZliJ4ne7uTmBMEImt5rdg\nwk1MmQHB8CPmzadpoQE8l8AQMjCe54WHEq+IIjTwWoAxlcCNbdRlImqE8lr2aV6j\nRTBDMA4GA1UdDwEB/wQEAwIBBjASBgNVHRMBAf8ECDAGAQH/AgECMB0GA1UdDgQW\nBBRB4Y+gBSvCCxG2cO9exQ/RoMuh5DAKBggqhkjOPQQDAgNHADBEAiA3/jizjMK6\nWwTuWrVpvbuvdQ3nRJSwsje0pspVpPQaawIgNKwFZSyQfAxl8zgJ4hbGvtz3nAJv\npDBO3fdbvsPEYaM=\n-----END CERTIFICATE-----\n",
+    "-----BEGIN CERTIFICATE-----\nMIIBiTCCAS+gAwIBAgIQAKalXSRhhtvvoHTu6n3DjzAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhFTkdSQU0gVEVTVCBPTkxZIHJvb3QgUjIwHhcNMjUxMTAxMDAwMDAw\nWhcNNDYxMDI3MDAwMDAwWjAjMSEwHwYDVQQDExhFTkdSQU0gVEVTVCBPTkxZIHJv\nb3QgUjIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASo6LrfFZ5iXcjT8sf7R7TE\nhvgcikDs9sDby3flVH5UgNjT7KaKHy873W0qbLu0t7ecAO1HSF/bpjLJKUH7L3Uw\no0UwQzAOBgNVHQ8BAf8EBAMCAQYwEgYDVR0TAQH/BAgwBgEB/wIBAjAdBgNVHQ4E\nFgQUSxHdt97wtOltBvQbKm5LANyGIy8wCgYIKoZIzj0EAwIDSAAwRQIgD3PdeEtr\nD4wxj/BeddZPcoJWaQjuRvdwgsXV+hP5tKMCIQCSOoL2W/+CBqRjN23rrbIvKQBo\nP5xl/9GbQ5IJOMnyWA==\n-----END CERTIFICATE-----\n",
+    "-----BEGIN CERTIFICATE-----\nMIIBiDCCAS6gAwIBAgIPYGwSRnPnCf/I2CTIKCjYMAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGEVOR1JBTSBURVNUIE9OTFkgcm9vdCBSMzAeFw0yNTExMDEwMDAwMDBa\nFw00NjEwMjcwMDAwMDBaMCMxITAfBgNVBAMTGEVOR1JBTSBURVNUIE9OTFkgcm9v\ndCBSMzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABCwNxrxDruONiEjNwyV0YZA1\nEci9mIjeMLPKlealC0fPIgQLrKYPvwSI2xCezctxVfii36kPQtieck1ISplTVy6j\nRTBDMA4GA1UdDwEB/wQEAwIBBjASBgNVHRMBAf8ECDAGAQH/AgECMB0GA1UdDgQW\nBBQL0YpPJGbsY5fCnBGQaCQ8iTJZoDAKBggqhkjOPQQDAgNIADBFAiEA9BYi27PO\n2v+QEnfTt3zrsaxeDWrRPd8s9Sj5xoSK9IoCIAzPOKiiS7roQjvoQMH87ZNhCaXf\nhQmx/hpHp3g0btxU\n-----END CERTIFICATE-----\n"
+  ],
+  "endpoints": {
+    "bridge": "1.3.6.1.4.1.32473.1.1",
+    "enstor": "1.3.6.1.4.1.32473.1.2"
+  },
+  "certs": {
+    "I_alt": "-----BEGIN CERTIFICATE-----\nMIIB2DCCAX2gAwIBAgIPTfgUw4uq7uuWe1As5qh2MAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGEVOR1JBTSBURVNUIE9OTFkgcm9vdCBSMTAeFw0yNjEwMDIwMDAwMDBa\nFw0zMTEwMzEwMDAwMDBaMCExHzAdBgNVBAMMFkVOR1JBTSBURVNUIE9OTFkgSV9h\nbHQwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQ8Gt0VJQ9UC3xCQvze6K0kqdJ2\nhjfYVBPGcAmH4Duag62VnwDYrIxsHE0PpZROPJQIW401YC1L3sEAQojKzWiRo4GV\nMIGSMA4GA1UdDwEB/wQEAwIBBjATBgNVHSUEDDAKBggrBgEFBQcDATASBgNVHRMB\nAf8ECDAGAQH/AgEAMB0GA1UdDgQWBBRNGTGl5tNh7i2XzZHBbfiunA9JLDAfBgNV\nHSMEGDAWgBRB4Y+gBSvCCxG2cO9exQ/RoMuh5DAXBgNVHSAEEDAOMAwGCisGAQQB\ngf1ZAQEwCgYIKoZIzj0EAwIDSQAwRgIhAL5hKNiV6Gb//zdb49mw3egkNVUU7T8s\nZ7mL4d4p+5v4AiEAtZBUUrY2bgRbkgQwqmShGD2Ev9lXIY6Vi59Gp3XrbM8=\n-----END CERTIFICATE-----\n",
+    "I_alt_x": "-----BEGIN CERTIFICATE-----\nMIIB2DCCAX6gAwIBAgIQAPXBk9W+tKjFHuaIb+kDfzAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhFTkdSQU0gVEVTVCBPTkxZIHJvb3QgUjIwHhcNMjYxMDAyMDAwMDAw\nWhcNMzExMDMxMDAwMDAwWjAhMR8wHQYDVQQDDBZFTkdSQU0gVEVTVCBPTkxZIElf\nYWx0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEPBrdFSUPVAt8QkL83uitJKnS\ndoY32FQTxnAJh+A7moOtlZ8A2KyMbBxND6WUTjyUCFuNNWAtS97BAEKIys1okaOB\nlTCBkjAOBgNVHQ8BAf8EBAMCAQYwEwYDVR0lBAwwCgYIKwYBBQUHAwEwEgYDVR0T\nAQH/BAgwBgEB/wIBADAdBgNVHQ4EFgQUTRkxpebTYe4tl82RwW34rpwPSSwwHwYD\nVR0jBBgwFoAUSxHdt97wtOltBvQbKm5LANyGIy8wFwYDVR0gBBAwDjAMBgorBgEE\nAYH9WQEBMAoGCCqGSM49BAMCA0gAMEUCIQD6WSLUvWx/qmzJsrLNpMFE+6L5JcKc\nt2WBLuobdtQ4AgIgB7k7IaoHmjek7Qsq4aWLjceeSJCed5xWJj8b7X3Ceec=\n-----END CERTIFICATE-----\n",
+    "I_any": "-----BEGIN CERTIFICATE-----\nMIIB3zCCAYSgAwIBAgIQAL/iBxxdxDZa7okayeLA/TAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhFTkdSQU0gVEVTVCBPTkxZIHJvb3QgUjEwHhcNMjYxMDAyMDAwMDAw\nWhcNMzExMDMxMDAwMDAwWjArMSkwJwYDVQQDDCBFTkdSQU0gVEVTVCBPTkxZIElf\nYnJpZGdlIGFueUVLVTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABL2zWgh13cX8\nJL2CQmfSnFtO3G2nM/BSyp1i8mUH54mH7bkSIVEyqSRB/RceZC6lxUaY7cuZmZjX\n+YTIOWwgpeyjgZEwgY4wDgYDVR0PAQH/BAQDAgEGMA8GA1UdJQQIMAYGBFUdJQAw\nEgYDVR0TAQH/BAgwBgEB/wIBADAdBgNVHQ4EFgQUdqmm5m+FZYNPjYf0CQAyQAw1\nb7EwHwYDVR0jBBgwFoAUQeGPoAUrwgsRtnDvXsUP0aDLoeQwFwYDVR0gBBAwDjAM\nBgorBgEEAYH9WQEBMAoGCCqGSM49BAMCA0kAMEYCIQDe80SJiE6pwamxse3+Onxz\nbgKMPJQaDEY7dnNiT+05NgIhAKjV/xt3JCk8bkpKzx+neIwhg7n33RYQbCQPpawg\n6+yd\n-----END CERTIFICATE-----\n",
+    "I_bridge": "-----BEGIN CERTIFICATE-----\nMIIB3DCCAYGgAwIBAgIQAJ6ZwOXyDeSojaAz0ZZSvzAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhFTkdSQU0gVEVTVCBPTkxZIHJvb3QgUjEwHhcNMjYxMDAyMDAwMDAw\nWhcNMzExMDMxMDAwMDAwWjAkMSIwIAYDVQQDDBlFTkdSQU0gVEVTVCBPTkxZIElf\nYnJpZGdlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEW2dXmSnqLDkpI8xozdqr\n2FfQm8c5FrG7RLkhFADowiYAQnN3/EXK0Yx/9DeZu+eXEJfigrUk8G5DQLjoYjgS\nNKOBlTCBkjAOBgNVHQ8BAf8EBAMCAQYwEwYDVR0lBAwwCgYIKwYBBQUHAwEwEgYD\nVR0TAQH/BAgwBgEB/wIBADAdBgNVHQ4EFgQUX9b5p0U50waHH4Oh94rmDD4S7cMw\nHwYDVR0jBBgwFoAUQeGPoAUrwgsRtnDvXsUP0aDLoeQwFwYDVR0gBBAwDjAMBgor\nBgEEAYH9WQEBMAoGCCqGSM49BAMCA0kAMEYCIQCHJti+tfOFxKLaYHAVNdWwOff8\nrMYEyzUpM/+XwywikQIhAMbhYirm28O4BV6SPCII39K60lIdrfM4dljZ4tAS/sxs\n-----END CERTIFICATE-----\n",
+    "I_none": "-----BEGIN CERTIFICATE-----\nMIIByzCCAXGgAwIBAgIQAN/deryhkifgOT6mjYkxOjAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhFTkdSQU0gVEVTVCBPTkxZIHJvb3QgUjEwHhcNMjYxMDAyMDAwMDAw\nWhcNMzExMDMxMDAwMDAwWjArMSkwJwYDVQQDDCBFTkdSQU0gVEVTVCBPTkxZIElf\nYnJpZGdlIG5vIEVLVTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLeIPMBblkDc\n/uadlTBr989O4JATK1PFO+oFbrZuK8KXI9R9yLVY4aLXfOEJ7VZKMWzyaIsNigk1\nC0tWYCi7FYqjfzB9MA4GA1UdDwEB/wQEAwIBBjASBgNVHRMBAf8ECDAGAQH/AgEA\nMB0GA1UdDgQWBBTFwENWKKLoblQcQ3/47QGMfQLSDjAfBgNVHSMEGDAWgBRB4Y+g\nBSvCCxG2cO9exQ/RoMuh5DAXBgNVHSAEEDAOMAwGCisGAQQBgf1ZAQEwCgYIKoZI\nzj0EAwIDSAAwRQIgbvuYo37/JPhjJb/SizloEoABCDiZptp50pJDaKWbSjACIQCD\n1Ugm/Rk3OnFDVRT99g16LaB/ClyfLdIKpUOIyNYWRw==\n-----END CERTIFICATE-----\n",
+    "I_nop": "-----BEGIN CERTIFICATE-----\nMIIBxDCCAWqgAwIBAgIPSKAhN/qgy+kHDGSKGfu7MAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGEVOR1JBTSBURVNUIE9OTFkgcm9vdCBSMTAeFw0yNjEwMDIwMDAwMDBa\nFw0zMTEwMzEwMDAwMDBaMCkxJzAlBgNVBAMMHkVOR1JBTSBURVNUIE9OTFkgSV9u\nb3BvbCBieSBSMTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABI1+3/1QEy6rJ2oV\nY7uvvOVm5vKQodtZNZsXn0wh7TnO8OdvI8ROrWTG/Vz2v45cN+8NtHiB1n0PpRKa\nF7bP6lCjezB5MA4GA1UdDwEB/wQEAwIBBjATBgNVHSUEDDAKBggrBgEFBQcDATAS\nBgNVHRMBAf8ECDAGAQH/AgEAMB0GA1UdDgQWBBT3Yl81O/jAHoqC1mXcKep5ERBD\nlzAfBgNVHSMEGDAWgBRB4Y+gBSvCCxG2cO9exQ/RoMuh5DAKBggqhkjOPQQDAgNI\nADBFAiEA5l7fiCTUgxdioy0NnHkVNG5TtmKkfpd5OXXD/qZ1VKsCIC7pbWU1Zf9E\nmQmZuDxuOXJ1em+A07MEhpFSIKEp7z5L\n-----END CERTIFICATE-----\n",
+    "I_nop_x": "-----BEGIN CERTIFICATE-----\nMIIBxTCCAWugAwIBAgIQAODDrIihvp9szhsFNFA/dTAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhFTkdSQU0gVEVTVCBPTkxZIHJvb3QgUjIwHhcNMjYxMDAyMDAwMDAw\nWhcNMzExMDMxMDAwMDAwWjApMScwJQYDVQQDDB5FTkdSQU0gVEVTVCBPTkxZIElf\nbm9wb2wgYnkgUjEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASNft/9UBMuqydq\nFWO7r7zlZubykKHbWTWbF59MIe05zvDnbyPETq1kxv1c9r+OXDfvDbR4gdZ9D6US\nmhe2z+pQo3sweTAOBgNVHQ8BAf8EBAMCAQYwEwYDVR0lBAwwCgYIKwYBBQUHAwEw\nEgYDVR0TAQH/BAgwBgEB/wIBADAdBgNVHQ4EFgQU92JfNTv4wB6KgtZl3CnqeREQ\nQ5cwHwYDVR0jBBgwFoAUSxHdt97wtOltBvQbKm5LANyGIy8wCgYIKoZIzj0EAwID\nSAAwRQIgBnpFbkgYzQ0xAHxhe5IRlRf6ppmgf/sG0h1sSw/bXn0CIQDlBcXh+x5M\nSeE7HOhJS2+VyJHyvaFJ0tz+cQYByowFnQ==\n-----END CERTIFICATE-----\n",
+    "I_pol": "-----BEGIN CERTIFICATE-----\nMIIByzCCAXKgAwIBAgIPP1YCjdWDw5zlW1zPODbzMAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGEVOR1JBTSBURVNUIE9OTFkgcm9vdCBSMTAeFw0yNjEwMDIwMDAwMDBa\nFw0zMTEwMzEwMDAwMDBaMDExLzAtBgNVBAMMJkVOR1JBTSBURVNUIE9OTFkgSV9w\nb2wgbm8gcG9saWN5IGJ5IFIxMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEI4Jp\nVieaZqgjj0suchFkcWnMpW0qNQ8A9PQhfRD9vjti7Fwtd7LzZMk9Fzl58rYcWdLP\nv0J88EcUy/8l95a9XaN7MHkwDgYDVR0PAQH/BAQDAgEGMBMGA1UdJQQMMAoGCCsG\nAQUFBwMBMBIGA1UdEwEB/wQIMAYBAf8CAQAwHQYDVR0OBBYEFIETHGmEuLYzcvLB\nwht36IxtWdgXMB8GA1UdIwQYMBaAFEHhj6AFK8ILEbZw717FD9Ggy6HkMAoGCCqG\nSM49BAMCA0cAMEQCIDqWunJB0OutcRdoxac75B36dQ3ooti982YlMWi1b8otAiAH\nNaljvsJ/YCWp+jCAyVpISZOAVLArafZuy3S5k+4inA==\n-----END CERTIFICATE-----\n",
+    "I_pol2": "-----BEGIN CERTIFICATE-----\nMIIB6zCCAZGgAwIBAgIQAPt9NBmGeHGcD9J9kwGd+jAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhFTkdSQU0gVEVTVCBPTkxZIHJvb3QgUjEwHhcNMjYxMDAyMDAwMDAw\nWhcNMzExMDMxMDAwMDAwWjA0MTIwMAYDVQQDDClFTkdSQU0gVEVTVCBPTkxZIElf\ncG9sMiB3aXRoIHBvbGljeSBieSBSMTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IA\nBBHfoLsZpRiXfzUDqBqo9b8W6dQeEaayYwROvzqV5uFymTUNKHbnRcv7JmzBKMYh\nv4yC0T9XdfwS+Aaio4N0FVCjgZUwgZIwDgYDVR0PAQH/BAQDAgEGMBMGA1UdJQQM\nMAoGCCsGAQUFBwMBMBIGA1UdEwEB/wQIMAYBAf8CAQAwHQYDVR0OBBYEFDr3T8Hq\nElx38gRMohoTjg2ZfOkCMB8GA1UdIwQYMBaAFEHhj6AFK8ILEbZw717FD9Ggy6Hk\nMBcGA1UdIAQQMA4wDAYKKwYBBAGB/VkBATAKBggqhkjOPQQDAgNIADBFAiEAvpL8\nUotLdwq+gV4fhOyv/KuuNUyLOUndjAlZCmyCzKwCIHaN86M6PP3lF0E8Fr8Jmp8b\nAz4U2L4CHB1CWRA/UB2B\n-----END CERTIFICATE-----\n",
+    "I_pol2_x": "-----BEGIN CERTIFICATE-----\nMIIBzzCCAXWgAwIBAgIPTikMqG0TDwBuzNZ3UpdDMAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGEVOR1JBTSBURVNUIE9OTFkgcm9vdCBSMjAeFw0yNjEwMDIwMDAwMDBa\nFw0zMTEwMzEwMDAwMDBaMDQxMjAwBgNVBAMMKUVOR1JBTSBURVNUIE9OTFkgSV9w\nb2wyIHdpdGggcG9saWN5IGJ5IFIxMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE\nEd+guxmlGJd/NQOoGqj1vxbp1B4RprJjBE6/OpXm4XKZNQ0odudFy/smbMEoxiG/\njILRP1d1/BL4BqKjg3QVUKN7MHkwDgYDVR0PAQH/BAQDAgEGMBMGA1UdJQQMMAoG\nCCsGAQUFBwMBMBIGA1UdEwEB/wQIMAYBAf8CAQAwHQYDVR0OBBYEFDr3T8HqElx3\n8gRMohoTjg2ZfOkCMB8GA1UdIwQYMBaAFEsR3bfe8LTpbQb0GypuSwDchiMvMAoG\nCCqGSM49BAMCA0gAMEUCIQCmJ9O9C9s6DCNJotdVnHTBr2q3orwgN6/AJwDLcddJ\nEgIgSRI7aLgWBwI6IYsz7pJHreBlP6ftl1K+K430uYAkXzY=\n-----END CERTIFICATE-----\n",
+    "I_pol_x": "-----BEGIN CERTIFICATE-----\nMIIB5zCCAY6gAwIBAgIQAKU2e6O67Z9ggIxXZTAKCDAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhFTkdSQU0gVEVTVCBPTkxZIHJvb3QgUjIwHhcNMjYxMDAyMDAwMDAw\nWhcNMzExMDMxMDAwMDAwWjAxMS8wLQYDVQQDDCZFTkdSQU0gVEVTVCBPTkxZIElf\ncG9sIG5vIHBvbGljeSBieSBSMTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABCOC\naVYnmmaoI49LLnIRZHFpzKVtKjUPAPT0IX0Q/b47YuxcLXey82TJPRc5efK2HFnS\nz79CfPBHFMv/JfeWvV2jgZUwgZIwDgYDVR0PAQH/BAQDAgEGMBMGA1UdJQQMMAoG\nCCsGAQUFBwMBMBIGA1UdEwEB/wQIMAYBAf8CAQAwHQYDVR0OBBYEFIETHGmEuLYz\ncvLBwht36IxtWdgXMB8GA1UdIwQYMBaAFEsR3bfe8LTpbQb0GypuSwDchiMvMBcG\nA1UdIAQQMA4wDAYKKwYBBAGB/VkBATAKBggqhkjOPQQDAgNHADBEAiAtlfEnmnol\n524Z3apxOYxuie2RwKK0WbIme1LKLWFXSgIgTQdYqeh+tiQGzs/CSaFPeAw71BUn\nJo215M0xQbS0B+o=\n-----END CERTIFICATE-----\n",
+    "L_alt": "-----BEGIN CERTIFICATE-----\nMIIByTCCAXCgAwIBAgIQAIQ0R82Plspf4V52prkhNDAKBggqhkjOPQQDAjAhMR8w\nHQYDVQQDDBZFTkdSQU0gVEVTVCBPTkxZIElfYWx0MB4XDTI2MTAzMTAwMDAwMFoX\nDTI2MTIxNTAwMDAwMFowKjEoMCYGA1UEAxMfRU5HUkFNIFRFU1QgT05MWSBsZWFm\nIGFsdCBwYXRoczBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABG24i3wkxLXlo/iX\nNYhmWE803b9pNpGAZnbIIpMU1t+2YHK87Y7aIK13t1rqC60C+GrZYFpZvo9X7Apq\naALVxYOjgYAwfjAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwEw\nDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBRNGTGl5tNh7i2XzZHBbfiunA9JLDAP\nBgNVHREECDAGhwTLAHEKMBcGA1UdIAQQMA4wDAYKKwYBBAGB/VkBATAKBggqhkjO\nPQQDAgNHADBEAiAKF6m4QDi9EErc183aEd9nDb8lFlnMqWNS92dKR89pqwIgNbmV\nDZy7Ez1pBbvIbQDh9enKlkAUljePhB6StBZkWvM=\n-----END CERTIFICATE-----\n",
+    "L_any_eku": "-----BEGIN CERTIFICATE-----\nMIIByTCCAW+gAwIBAgIPENv3F8bfzM65wHbSRXjQMAoGCCqGSM49BAMCMCQxIjAg\nBgNVBAMMGUVOR1JBTSBURVNUIE9OTFkgSV9icmlkZ2UwHhcNMjYxMDMxMDAwMDAw\nWhcNMjYxMjE1MDAwMDAwWjAsMSowKAYDVQQDEyFFTkdSQU0gVEVTVCBPTkxZIGxl\nYWYgYW55RUtVIG9ubHkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS5DUE13rOT\nNl+sAqAeCoGHSftkNQ7CokFhzxD6Q/UPXJRfx2mEMnJYq3Eaxt8E/+7BjC8ZQQd8\nVDleGjxD05Tno3wwejAOBgNVHQ8BAf8EBAMCB4AwDwYDVR0lBAgwBgYEVR0lADAM\nBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFF/W+adFOdMGhx+DofeK5gw+Eu3DMA8G\nA1UdEQQIMAaHBMsAcQowFwYDVR0gBBAwDjAMBgorBgEEAYH9WQEBMAoGCCqGSM49\nBAMCA0gAMEUCIQDky7/W0bzAnzBvr4Y6fM8iX+Hr12bJ1LHirVWWvjpJFAIgfch3\nwVMseUDGLZ3qy5KA06K/mL8gVhQGxdA97OVuxC0=\n-----END CERTIFICATE-----\n",
+    "L_no_eku": "-----BEGIN CERTIFICATE-----\nMIIBtTCCAVqgAwIBAgIQAJzTjjVNXZPA86ZiE7E6ZzAKBggqhkjOPQQDAjAkMSIw\nIAYDVQQDDBlFTkdSQU0gVEVTVCBPTkxZIElfYnJpZGdlMB4XDTI2MTAzMTAwMDAw\nMFoXDTI2MTIxNTAwMDAwMFowJzElMCMGA1UEAxMcRU5HUkFNIFRFU1QgT05MWSBs\nZWFmIG5vIEVLVTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABE1Yzvfkkqx33hes\nq5r2uDniNRje1JWOJJvIsdpbQAfX983Po5i4u/DtoyE30NSViaYEmkTk3alj3YTj\nhzXwtPqjazBpMA4GA1UdDwEB/wQEAwIHgDAMBgNVHRMBAf8EAjAAMB8GA1UdIwQY\nMBaAFF/W+adFOdMGhx+DofeK5gw+Eu3DMA8GA1UdEQQIMAaHBMsAcQowFwYDVR0g\nBBAwDjAMBgorBgEEAYH9WQEBMAoGCCqGSM49BAMCA0kAMEYCIQDbqmMEiEwUBW3e\nJYa/smzb0O7Rp9abrdSXT08Vrb4rngIhAJCP7A5tE34UNqbBl77toh33v52f1nLs\njm9MiKUF7zLU\n-----END CERTIFICATE-----\n",
+    "L_nop": "-----BEGIN CERTIFICATE-----\nMIIB3DCCAYKgAwIBAgIQAPXyjo1AJ+WtW6ugRL18fDAKBggqhkjOPQQDAjApMScw\nJQYDVQQDDB5FTkdSQU0gVEVTVCBPTkxZIElfbm9wb2wgYnkgUjEwHhcNMjYxMDMx\nMDAwMDAwWhcNMjYxMjE1MDAwMDAwWjA0MTIwMAYDVQQDEylFTkdSQU0gVEVTVCBP\nTkxZIGxlYWYgYWx0IHBhdGhzIG5vIHBvbGljeTBZMBMGByqGSM49AgEGCCqGSM49\nAwEHA0IABOLIgQA3IOY1/+LStnbO+nJh9MuykPh8F8hQBoIXnJv4OcDBqexU08XY\nNtp6UJEVYfUizOkMLNWjxL0qzjgLTb6jgYAwfjAOBgNVHQ8BAf8EBAMCB4AwEwYD\nVR0lBAwwCgYIKwYBBQUHAwEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBT3Yl81\nO/jAHoqC1mXcKep5ERBDlzAPBgNVHREECDAGhwTLAHEKMBcGA1UdIAQQMA4wDAYK\nKwYBBAGB/VkBATAKBggqhkjOPQQDAgNIADBFAiEAmxYm45sqfp/auJJUDDRPKHtb\nqIJaF7/WfvxhZv1jsMQCIFuP+B7+OXMpkhYv7V9kcs+qsHSk0ohbUSQDDN+uDPe0\n-----END CERTIFICATE-----\n",
+    "L_pol": "-----BEGIN CERTIFICATE-----\nMIIB3zCCAYagAwIBAgIPR563GVX2mG2pOzkEpoMuMAoGCCqGSM49BAMCMDExLzAt\nBgNVBAMMJkVOR1JBTSBURVNUIE9OTFkgSV9wb2wgbm8gcG9saWN5IGJ5IFIxMB4X\nDTI2MTAzMTAwMDAwMFoXDTI2MTIxNTAwMDAwMFowMTEvMC0GA1UEAxMmRU5HUkFN\nIFRFU1QgT05MWSBsZWFmIGFsdCBwYXRocyBwb2xpY3kwWTATBgcqhkjOPQIBBggq\nhkjOPQMBBwNCAAShJ7XdP6Iuhm8QNPP8BFi7PJ0fiGpBzG8eSim2z85xA+/j/Ffl\ndVH7D/1cdvyQOZAIcGLUOTLlvdk0slbltUxfo4GAMH4wDgYDVR0PAQH/BAQDAgeA\nMBMGA1UdJQQMMAoGCCsGAQUFBwMBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAU\ngRMcaYS4tjNy8sHCG3fojG1Z2BcwDwYDVR0RBAgwBocEywBxCjAXBgNVHSAEEDAO\nMAwGCisGAQQBgf1ZAQEwCgYIKoZIzj0EAwIDRwAwRAIgFbWe/v7XUzF8I5uVXQPc\n7KwbOpNih+7jYIfODkXb3qkCIFFXg6Nvg/JSQmp0z6wcGkLrTQ46+0x3XFXtgGRb\nWoMc\n-----END CERTIFICATE-----\n",
+    "L_pol2": "-----BEGIN CERTIFICATE-----\nMIIB7TCCAZOgAwIBAgIQAKQHfp1xn7nFKlQbE1jA9jAKBggqhkjOPQQDAjA0MTIw\nMAYDVQQDDClFTkdSQU0gVEVTVCBPTkxZIElfcG9sMiB3aXRoIHBvbGljeSBieSBS\nMTAeFw0yNjEwMzEwMDAwMDBaFw0yNjEyMTUwMDAwMDBaMDoxODA2BgNVBAMTL0VO\nR1JBTSBURVNUIE9OTFkgbGVhZiBhbHQgcGF0aHMgcG9saWN5IG1pcnJvcmVkMFkw\nEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEll1kq8K6SJj45MonvaV8EXPPOqQ9cXYs\n4kqSPh6Pt6aOVjgUAZjQdOdtDjwvbM/R1d9Mg72DT0uYYpOn+grPJKOBgDB+MA4G\nA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDATAMBgNVHRMBAf8EAjAA\nMB8GA1UdIwQYMBaAFDr3T8HqElx38gRMohoTjg2ZfOkCMA8GA1UdEQQIMAaHBMsA\ncQowFwYDVR0gBBAwDjAMBgorBgEEAYH9WQEBMAoGCCqGSM49BAMCA0gAMEUCIQCu\nIGMeLz/tSXjWK6jHCrc8hJ5C7O+PUC1VE9oNEmReSgIgNsphI1guhLUfI1Ip5eVV\nCyO8pgY6M+ahaptg4QgXBlU=\n-----END CERTIFICATE-----\n",
+    "L_sa_any": "-----BEGIN CERTIFICATE-----\nMIIB3zCCAYSgAwIBAgIQAI3AWHFqNLV6Jhxma+KKmzAKBggqhkjOPQQDAjAkMSIw\nIAYDVQQDDBlFTkdSQU0gVEVTVCBPTkxZIElfYnJpZGdlMB4XDTI2MTAzMTAwMDAw\nMFoXDTI2MTIxNTAwMDAwMFowNDEyMDAGA1UEAxMpRU5HUkFNIFRFU1QgT05MWSBs\nZWFmIHNlcnZlckF1dGggKyBhbnlFS1UwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNC\nAASSloYqTJV7H0RKTboVnLfYnE24Q0XJ3Nwj/7ILvlj/JOEwKnXDur4rHLIZKKUS\nYTTyfnukKKs0dGHcxbnS0gqLo4GHMIGEMA4GA1UdDwEB/wQEAwIHgDAZBgNVHSUE\nEjAQBggrBgEFBQcDAQYEVR0lADAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFF/W\n+adFOdMGhx+DofeK5gw+Eu3DMA8GA1UdEQQIMAaHBMsAcQowFwYDVR0gBBAwDjAM\nBgorBgEEAYH9WQEBMAoGCCqGSM49BAMCA0kAMEYCIQDxM2kKFtDKqEssMi9HnKRx\nKvB7sjAe4N8BNpIiNbS7VwIhAJkM/0YTgnF7nkB46sqL/pIuMSTEtOYiKO6ciHlN\nPf0S\n-----END CERTIFICATE-----\n",
+    "L_under_any": "-----BEGIN CERTIFICATE-----\nMIIB2DCCAX+gAwIBAgIPQv4Itldtv3kbj0TB1FBaMAoGCCqGSM49BAMCMCsxKTAn\nBgNVBAMMIEVOR1JBTSBURVNUIE9OTFkgSV9icmlkZ2UgYW55RUtVMB4XDTI2MTAz\nMTAwMDAwMFoXDTI2MTIxNTAwMDAwMFowMDEuMCwGA1UEAxMlRU5HUkFNIFRFU1Qg\nT05MWSBsZWFmIHVuZGVyIGFueUVLVSBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEH\nA0IABFR6osdWwgNTEbBl7/Z9J+zJ9IRTCoMIRdTOI8dYRqFhhl3eZCEFzk9Om2GT\nVELXkfqYarxBjeySgDB3WxzYbdOjgYAwfjAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0l\nBAwwCgYIKwYBBQUHAwEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBR2qabmb4Vl\ng0+Nh/QJADJADDVvsTAPBgNVHREECDAGhwTLAHEKMBcGA1UdIAQQMA4wDAYKKwYB\nBAGB/VkBATAKBggqhkjOPQQDAgNHADBEAiAvFJRuCzDmHX2hl3j+nvEw5kt+izQd\nuEHQ3Wz5A53EqQIgJhd9GaL/NdxF/2qrWHsOhWMvnMf43LEV8c3IIR0V43k=\n-----END CERTIFICATE-----\n",
+    "L_under_none": "-----BEGIN CERTIFICATE-----\nMIIB2jCCAYCgAwIBAgIQAOvVfyfLAdyYf+9GNALz8TAKBggqhkjOPQQDAjArMSkw\nJwYDVQQDDCBFTkdSQU0gVEVTVCBPTkxZIElfYnJpZGdlIG5vIEVLVTAeFw0yNjEw\nMzEwMDAwMDBaFw0yNjEyMTUwMDAwMDBaMDAxLjAsBgNVBAMTJUVOR1JBTSBURVNU\nIE9OTFkgbGVhZiB1bmRlciBuby1FS1UgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMB\nBwNCAAQemRasVrKvVuHkVhfjaRR9yNAV0ltYtvKPiQW1D4mBb3HZ8QTdcXHXuPz3\nI4Ac2EDS4JTui3Ce8x8LlRjSUuFBo4GAMH4wDgYDVR0PAQH/BAQDAgeAMBMGA1Ud\nJQQMMAoGCCsGAQUFBwMBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUxcBDViii\n6G5UHEN/+O0BjH0C0g4wDwYDVR0RBAgwBocEywBxCjAXBgNVHSAEEDAOMAwGCisG\nAQQBgf1ZAQEwCgYIKoZIzj0EAwIDSAAwRQIgNcZZbRJaOnjVyvAAgWFmebtgmzPu\nd/7JYXHOY/GXw0ICIQCBGcVQC/DwR0tznpecvIP/f3Cxj0Z+lSziNHdcJ56jAg==\n-----END CERTIFICATE-----\n"
+  },
+  "envelopes": {},
+  "vectors": [
+    {
+      "name": "p01-leaf-no-eku",
+      "why": "PC-1: у листа нет расширения EKU — serverAuth отсутствует (Go считает такой лист допустимым)",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_no_eku",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "eku"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      }
+    },
+    {
+      "name": "p02-leaf-any-eku-only",
+      "why": "PC-1: у листа только anyExtendedKeyUsage — serverAuth отсутствует",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_any_eku",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "eku"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      }
+    },
+    {
+      "name": "p03-leaf-serverauth-and-any",
+      "why": "лист с serverAuth и anyEKU — serverAuth есть",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_sa_any",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T00:00:00Z"
+      }
+    },
+    {
+      "name": "p04-ca-any-eku",
+      "why": "CA с anyExtendedKeyUsage допустим (шаг 3)",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_under_any",
+            "I_any"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T00:00:00Z"
+      }
+    },
+    {
+      "name": "p05-ca-no-eku",
+      "why": "CA без расширения EKU допустим (шаг 3 касается CA, у которых EKU есть)",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_under_none",
+            "I_none"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T00:00:00Z"
+      }
+    },
+    {
+      "name": "p10-alt-path-one-root-distrusted",
+      "why": "PC-2: два пути через один ключ промежуточного (R1 и перекрёстный R2); R1 недоверен — путь через R2 принят",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [
+          "PQQmvPAsU7p-oKdCqWgGjkjGqiTwu5403D_TfF9e048"
+        ],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_alt",
+            "I_alt",
+            "I_alt_x"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [
+          "PQQmvPAsU7p-oKdCqWgGjkjGqiTwu5403D_TfF9e048"
+        ],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T00:00:00Z"
+      }
+    },
+    {
+      "name": "p11-alt-path-both-roots-distrusted",
+      "why": "PC-2: оба корня путей недоверены — пути нет",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [
+          "PQQmvPAsU7p-oKdCqWgGjkjGqiTwu5403D_TfF9e048",
+          "qr8neCVfYd52_q9766HXXqoSqTXi5L4xQZL0qgWWFa8"
+        ],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_alt",
+            "I_alt",
+            "I_alt_x"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "untrusted"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [
+          "PQQmvPAsU7p-oKdCqWgGjkjGqiTwu5403D_TfF9e048",
+          "qr8neCVfYd52_q9766HXXqoSqTXi5L4xQZL0qgWWFa8"
+        ],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      }
+    },
+    {
+      "name": "p12-alt-path-first-fails-policy",
+      "why": "PC-2: путь через сертификат от R1 нарушает политику, через перекрёстный от R2 — проходит; цепочка принимается",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_pol",
+            "I_pol",
+            "I_pol_x"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T00:00:00Z"
+      }
+    },
+    {
+      "name": "p12b-alt-path-other-fails-policy",
+      "why": "PC-2 (зеркально p12): нарушает политику перекрёстный путь, проходит путь от R1 — вместе с p12 ловит выбор любого фиксированного пути",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_pol2",
+            "I_pol2",
+            "I_pol2_x"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T00:00:00Z"
+      }
+    },
+    {
+      "name": "p13-alt-path-all-fail-policy",
+      "why": "PC-2: оба пути нарушают политику — отказ policy",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_nop",
+            "I_nop",
+            "I_nop_x"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "policy"
+        }
+      ],
+      "final_state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      }
+    }
+  ]
+}

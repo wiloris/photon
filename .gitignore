@@ -14,6 +14,7 @@
 # Build .so ONLY into build/: -buildmode=c-shared writes the generated header
 # next to the output and would overwrite photon_core.h (the frozen ABI header).
 /photon-bindings/c/build/
+/photon-bindings/c/c
 
 # Gradle builds and caches.
 /photon-sdk/build/
@@ -32,3 +33,4 @@
 
 # Python bytecode of tools/versioning.
 __pycache__/
+/photon-core/tests/transportlab/bridgesim/bridgesim

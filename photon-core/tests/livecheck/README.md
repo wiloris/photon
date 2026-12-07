@@ -39,7 +39,7 @@ go run ./tests/livecheck -mode dispatch  -session <Session ID>   # через se
 поля `session_token` на проводе историческое (§2.1). Значение живёт до логаута,
 не дольше 30 дней, поэтому флаг, а не константа.
 
-Прочие флаги: `-addr` (по умолчанию `bridge.example.net:4443`), `-keepalive`
+Прочие флаги: `-addr` (по умолчанию `vpn.wiloris.ru:4443`), `-keepalive`
 (0 — как в проде), `-wait`, `-lost-window`, `-insecure` (только для
 самоподписанных), `-trigger` (см. `subscribe` ниже).
 

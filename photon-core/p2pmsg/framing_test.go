@@ -33,6 +33,10 @@ func (l *loop) Write(p []byte) (int, error) {
 }
 func (l *loop) Close() error { l.closes++; return nil }
 
+// Abort и StopReceiving — часть порта с ADR-144; кольцу они не нужны.
+func (l *loop) Abort() error         { return nil }
+func (l *loop) StopReceiving() error { return nil }
+
 // pattern — детерминированная нагрузка. Не нули и не текст: нулевая нагрузка
 // прошла бы тест, даже если байты потеряны и заменены нулями.
 func pattern(n int) []byte {

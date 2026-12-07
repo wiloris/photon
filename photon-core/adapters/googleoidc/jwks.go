@@ -1,10 +1,12 @@
 package googleoidc
 
 import (
+	"context"
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/wiloris/photon/photon-core/ports"
 	"io"
 	"math/big"
 	"net/http"
@@ -42,9 +44,11 @@ type keySet struct {
 	httpClient *http.Client
 	jwksURL    string
 
-	mu        sync.Mutex
-	keys      map[string]*rsa.PublicKey
-	fetchedAt time.Time
+	mu          sync.Mutex
+	keys        map[string]*rsa.PublicKey
+	fetchedAt   time.Time
+	attemptedAt time.Time
+	refreshErr  error
 }
 
 func newKeySet(httpClient *http.Client, jwksURL string) *keySet {
@@ -54,7 +58,7 @@ func newKeySet(httpClient *http.Client, jwksURL string) *keySet {
 // get возвращает публичный ключ по kid, обновляя кэш при
 // необходимости (кэш пуст, устарел по TTL, или kid не найден в уже
 // загруженном наборе).
-func (ks *keySet) get(kid string) (*rsa.PublicKey, error) {
+func (ks *keySet) get(ctx context.Context, kid string) (*rsa.PublicKey, error) {
 	ks.mu.Lock()
 	defer ks.mu.Unlock()
 
@@ -62,31 +66,45 @@ func (ks *keySet) get(kid string) (*rsa.PublicKey, error) {
 		return key, nil
 	}
 
-	if err := ks.refresh(); err != nil {
+	// Do not refetch the whole set for every unknown kid or while Google is unavailable.
+	if time.Since(ks.attemptedAt) < 5*time.Second {
+		if ks.refreshErr != nil {
+			return nil, ks.refreshErr
+		}
+		return nil, ports.ErrTokenInvalid
+	}
+	ks.attemptedAt = time.Now()
+	ks.refreshErr = ks.refresh(ctx)
+	if err := ks.refreshErr; err != nil {
 		return nil, err
 	}
 
 	key, ok := ks.keys[kid]
 	if !ok {
-		return nil, fmt.Errorf("googleoidc: no key found for kid %q after refresh", kid)
+		return nil, ports.ErrTokenInvalid
 	}
 	return key, nil
 }
 
-func (ks *keySet) refresh() error {
-	resp, err := ks.httpClient.Get(ks.jwksURL)
+func (ks *keySet) refresh(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ks.jwksURL, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := ks.httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("googleoidc: fetch JWKS: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf("googleoidc: fetch JWKS: unexpected status %d: %s", resp.StatusCode, body)
+		return fmt.Errorf("googleoidc: fetch JWKS: HTTP %d", resp.StatusCode)
 	}
 
 	var parsed jwksResponse
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&parsed); err != nil {
 		return fmt.Errorf("googleoidc: decode JWKS: %w", err)
 	}
 

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	photonpb "github.com/wiloris/photon/photon-core/protobuf"
@@ -95,12 +96,43 @@ func (d *Dispatcher) mediaUploadFile(ctx context.Context, payload []byte) ([]byt
 	if req.ConversationID == "" || req.UploadKey == "" || req.Path == "" || req.Name == "" {
 		return nil, invalidArg("conversation_id, upload_key, path and name are required")
 	}
-	if req.Kind != "file" {
-		return nil, invalidArg("kind must be \"file\"")
+	if req.Kind != "file" && req.Kind != "avatar" {
+		return nil, invalidArg("kind must be \"file\" or \"avatar\"")
 	}
 	return d.uploadFile(ctx, req.Path, func(sess *session.Session, sum string, size int64, f io.Reader) (*media.Ref, error) {
+		// 815 receives a plaintext host file. Confirm its destination before opening a body stream.
+		target, _ := json.Marshal(map[string]string{"conversation_id": req.ConversationID})
+		reply, err := sess.Do(ctx, int32(photonpb.Action_ACTION_CONVERSATION_GET), target)
+		if err != nil {
+			return nil, err
+		}
+		if !reply.OK {
+			return nil, &media.Rejection{Code: reply.Error}
+		}
+		var scope struct {
+			PublicPosting bool `json:"public_posting"`
+			Conversation  struct {
+				ID         string `json:"conversation_id"`
+				Kind       string `json:"kind"`
+				Visibility string `json:"visibility"`
+				Me         struct {
+					Permissions []string `json:"permissions"`
+				} `json:"me"`
+			} `json:"conversation"`
+		}
+		if json.Unmarshal(reply.Data, &scope) != nil || scope.Conversation.ID != req.ConversationID {
+			return nil, &media.Rejection{Code: "conversation_type_unconfirmed"}
+		}
+		c := scope.Conversation
+		if req.Kind == "avatar" {
+			if (c.Kind != "group" && c.Kind != "channel") || !slices.Contains(c.Me.Permissions, "conversation.update") {
+				return nil, &media.Rejection{Code: "forbidden"}
+			}
+		} else if !scope.PublicPosting || !(c.Kind == "channel" || c.Kind == "group" && c.Visibility == "public") {
+			return nil, &media.Rejection{Code: "e2ee_required"}
+		}
 		return media.New(sess).ConvUpload(ctx, media.ConvUploadRequest{
-			ConversationID: req.ConversationID, UploadKey: req.UploadKey, Kind: req.Kind,
+			ConversationID: req.ConversationID, UploadKey: req.UploadKey, Kind: req.Kind, PublicOnly: true,
 			Name: req.Name, SHA256: sum, Size: size,
 		}, f)
 	})
@@ -180,7 +212,7 @@ func (d *Dispatcher) mediaDownloadFile(ctx context.Context, payload []byte) ([]b
 		return nil, invalidArg("media_id and path are required")
 	}
 	return d.downloadFile(ctx, req.Path, func(sess *session.Session, f io.Writer) (any, error) {
-		return media.New(sess).ConvDownload(ctx, req.MediaID, f)
+		return media.New(sess).PublicConvDownload(ctx, req.MediaID, f)
 	})
 }
 
@@ -290,10 +322,11 @@ func (d *Dispatcher) mediaSession(ctx context.Context) (*session.Session, error)
 	}
 
 	s, err := session.New(session.Config{
-		Transport: diag.WrapTransport(tr, d.diag, diag.ConnMedia),
-		Endpoint:  t.endpoint, SessionToken: t.token,
-		Mode: session.ModeAction,
-		Diag: d.diag, DiagConn: diag.ConnMedia,
+		Transport: diag.WrapTransport(tr, d.diag, diag.ConnMedia), Endpoint: t.endpoint, SessionToken: t.token,
+		Device:         d.deviceFor(t.token),
+		Mode:           session.ModeAction,
+		HandshakeStall: d.cfg.RouteTimeout,
+		Diag:           d.diag, DiagConn: diag.ConnMedia,
 	})
 	if err != nil {
 		return nil, err

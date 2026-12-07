@@ -59,6 +59,13 @@ func (d *Dispatcher) eventsTarget(payload []byte) ([]byte, error) {
 	if _, _, err := net.SplitHostPort(req.Endpoint); err != nil {
 		return nil, fmt.Errorf("%w: endpoint must be host:port", session.ErrInvalidPayload)
 	}
+	// С bridge.tls.trust цель — только IP-литерал: проверка ServerTrust сверяет IP конечной точки с SAN
+	// листа (ADR §4.5 п. 3); имя хоста, туннель и маскировка не поддерживаются до поправки ADR (PD-10).
+	if d.cfg.TLS.Trust != nil {
+		if _, err := endpointIP(req.Endpoint); err != nil {
+			return nil, fmt.Errorf("%w: %v", session.ErrInvalidPayload, err)
+		}
+	}
 	if err := d.setTarget(subTarget{endpoint: ports.Endpoint(req.Endpoint), token: req.SessionToken}); err != nil {
 		return nil, err
 	}
@@ -103,7 +110,7 @@ func (d *Dispatcher) setTarget(t subTarget) error {
 		if d.cfg.Transport != nil {
 			d.subTr = d.cfg.Transport
 		} else {
-			d.subTr, d.ownSubTr = newQUICTransport(d.cfg), true
+			d.subTr, d.ownSubTr = newTransport(d.cfg, d.guard), true
 		}
 	}
 	d.target = t

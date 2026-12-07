@@ -64,21 +64,30 @@ func p2pStreamFailure(err error) ([]byte, error) {
 
 // newP2PExecutor читает существующий device.key и строит исполнитель.
 func newP2PExecutor(cfg P2PConfig) (*p2phost.Executor, error) {
+	exec, _, err := newP2PExecutorKey(cfg)
+	return exec, err
+}
+
+// newP2PExecutorKey — то же, что newP2PExecutor, плюс пара ключа устройства: ключ читается ОДИН раз
+// (путь может быть каналом или memfd), а нужен и P2P, и входу устройства (821, ЭКСПЕРИМЕНТ).
+func newP2PExecutorKey(cfg P2PConfig) (*p2phost.Executor, ports.IdentityPair, error) {
 	priv, err := readDeviceKey(cfg.DeviceKeyPath)
 	if err != nil {
-		return nil, fmt.Errorf("dispatcher: p2p: %w", err)
+		return nil, ports.IdentityPair{}, fmt.Errorf("dispatcher: p2p: %w", err)
 	}
 	id := edadapter.New()
 	pub, err := id.PublicKeyOf(context.Background(), ports.PrivateKey(priv))
 	if err != nil {
-		return nil, fmt.Errorf("dispatcher: p2p: device key: %w", err)
+		return nil, ports.IdentityPair{}, fmt.Errorf("dispatcher: p2p: device key: %w", err)
 	}
-	return p2phost.New(p2phost.Config{
+	pair := ports.IdentityPair{Public: pub, Private: ports.PrivateKey(priv)}
+	exec, err := p2phost.New(p2phost.Config{
 		Identity:         id,
-		Self:             ports.IdentityPair{Public: pub, Private: ports.PrivateKey(priv)},
+		Self:             pair,
 		PeerLossTimeout:  cfg.PeerLossTimeout,
 		EstablishTimeout: cfg.EstablishTimeout,
 	})
+	return exec, pair, err
 }
 
 // readDeviceKey — тот же формат и те же требования, что у хоста плагинов

@@ -540,13 +540,8 @@ func cleanShutdownInitiator(e *env) error {
 	}
 	ok("A принял ответ ПОСЛЕ своего half-close: %q", got)
 
-	// Барьер — ПОСЛЕ приёма и в эту сторону: B не завершается, пока A не
-	// подтвердил, что "ack" дошёл. Прежний порядок (B слал барьер сразу за
-	// Send и выходил) терял "ack" в очереди отправки SCTP умирающего
-	// процесса, и A ждал его вечно — зависание, по разбору которого найден
-	// дефект адаптера (потеря собеседника не доходила до сессии).
 	if err := e.rv.sendSync(); err != nil {
-		return fmt.Errorf("барьер приёма: %w", err)
+		return err
 	}
 	if err := e.sess.Close(); err != nil {
 		return fmt.Errorf("Session.Close: %w", err)

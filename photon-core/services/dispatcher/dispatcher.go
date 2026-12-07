@@ -20,9 +20,14 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/wiloris/photon/photon-core/adapters/mediafs"
 	"github.com/wiloris/photon/photon-core/ports"
 	"github.com/wiloris/photon/photon-core/services/diag"
+	"github.com/wiloris/photon/photon-core/services/e2ee"
+	"github.com/wiloris/photon/photon-core/services/e2eeclient"
+	"github.com/wiloris/photon/photon-core/services/hashtags"
 	"github.com/wiloris/photon/photon-core/services/localfeed"
+	"github.com/wiloris/photon/photon-core/services/media"
 	"github.com/wiloris/photon/photon-core/services/outbox"
 	"github.com/wiloris/photon/photon-core/services/p2phost"
 	"github.com/wiloris/photon/photon-core/services/session"
@@ -55,9 +60,6 @@ type Dispatcher struct {
 	feed       *localfeed.Store
 	box        *outbox.Store // исходящие (ADR-093), тот же файл, что feed
 	ownStorage bool
-
-	// p2p — исполнитель P2P хоста (ADR-116 §3); nil без секции p2p.
-	p2p *p2phost.Executor
 
 	// ctx живёт столько же, сколько инстанс. Отмена — единственный способ
 	// снять с сети вызовы в полёте, не дожидаясь их таймаутов (§9).
@@ -97,26 +99,55 @@ type Dispatcher struct {
 	mediaSess *session.Session
 	mediaGen  uint64
 
+	// guard — состояние доверия к серверу (bridge.tls.trust), общее для всех соединений инстанса; адрес
+	// проверки — у каждой конечной точки (transport_factory.go). nil без trust или с подставленным
+	// транспортом. trustLoop — цикл получения статуса запущен (trust.go).
+	guard     *trustGuard
+	trustLoop bool
+	// sub — текущая подписная сессия насоса, только чтобы прервать её после отзыва доверия (под mu);
+	// владеет ею по-прежнему насос.
+	sub *session.Session
+
 	// inflight считает и вызовы, и попытки подключения. Add происходит под
 	// mu, после проверки closed, — иначе Add мог бы случиться уже после
 	// Wait в Close.
 	inflight sync.WaitGroup
 
-	// diag — встроенная диагностика (ADR-130); nil — выключена. Неизменна
-	// после New.
+	// diag — встроенная диагностика инстанса (ADR-130); nil — выключена.
+	// Методы diag безопасны на nil: точки наблюдения не проверяют включённость.
 	diag *diag.Diag
+
+	// p2p — P2P-исполнитель хоста (ADR-116 §3.3, локальные 860–868); nil —
+	// секции p2p нет.
+	p2p *p2phost.Executor
+
+	// E2EE PEACE (ADR-148). e2eeKey — ключ хранилища E2EE (nil — секция e2ee не настроена); e2ee — клиент, когда
+	// известна идентичность устройства e2eeAt (секция, хранилище или E2EE_SETUP).
+	mediaWorker *media.Worker
+	mediaViews  *media.Views
+	localMedia  *media.Preparation // protected by e2eeMu; no network work
+	// hashtags — приватный индекс тегов аккаунта (ADR-151); hashtagsErr — почему не открыт. Под e2eeMu.
+	hashtags       *hashtags.Store
+	hashtagsErr    error
+	hashtagsResume string // обход 822 без conversation_id: последний пройденный разговор
+	hashtagsStreak int    // подряд совпавших с источником разговоров
+	localObjects   *mediafs.Store
+	localMediaErr  error
+	e2eeMu         sync.Mutex
+	e2eeKey        ports.SymmetricKey
+	e2eeRec        *e2ee.RecoveryKey // ключ восстановления аккаунта (ADR-149 §2); nil — не задан
+	e2ee           *e2eeclient.Client
+	e2eeAt         e2eeID
 }
 
-// Diag — диагностика инстанса; nil, если выключена. Чтение журнала и снимка
-// наружу пойдёт локальными действиями 819/820 (ADR-130 §2.7).
+// Diag — диагностика инстанса; nil, если выключена.
 func (d *Dispatcher) Diag() *diag.Diag { return d.diag }
 
-// diagForcedOff — выключить диагностику у всех инстансов процесса. Только
-// для прогона всего набора тестов с выключенной диагностикой (ADR-130 §5.6):
-// ставится сборкой с тегом photon_diag_off, в рабочей сборке всегда false.
+// diagForcedOff выключает диагностику сборкой (diag_off_tag.go) — для замера
+// её цены, ADR-130.
 var diagForcedOff = false
 
-// newDiag создаёт диагностику по конфигурации; nil — выключена.
+// newDiag создаёт диагностику по конфигурации инстанса.
 func newDiag(cfg Config) (*diag.Diag, error) {
 	if cfg.Diagnostics.Disabled || diagForcedOff {
 		return nil, nil
@@ -147,8 +178,9 @@ func newDiag(cfg Config) (*diag.Diag, error) {
 // результата проснувшимся ожидающим. Гонка узкая и воспроизводится редко —
 // то есть ровно того класса, который потом ищут часами.
 type connectAttempt struct {
-	done chan struct{}
-	err  error // пишется до close(done), читается только после <-done
+	done  chan struct{}
+	trace context.Context
+	err   error // пишется до close(done), читается только после <-done
 }
 
 // New создаёт диспетчер. Сети не касается — ни одного пакета до возврата.
@@ -160,24 +192,27 @@ type connectAttempt struct {
 // Инстанс без Endpoint создаётся успешно и без транспорта: см. ErrNoEndpoint.
 func New(cfg Config) (*Dispatcher, error) {
 	cfg = cfg.withDefaults()
+	if err := cfg.Media.validate(cfg); err != nil {
+		return nil, err
+	}
 
 	d := &Dispatcher{cfg: cfg, targetWake: make(chan struct{}, 1)}
 	if cfg.Endpoint != "" {
 		d.target = subTarget{endpoint: cfg.Endpoint, token: cfg.SessionToken}
 	}
-	// Диагностика — первой: открытие хранилища уже наблюдается (ADR-130).
+	d.ctx, d.cancel = context.WithCancel(context.Background())
+
 	dg, err := newDiag(cfg)
 	if err != nil {
+		d.cancel()
 		return nil, err
 	}
 	d.diag = dg
-	d.ctx, d.cancel = context.WithCancel(context.Background())
 
 	// Хранилище открывается ДО сессии и независимо от неё: инстанс может
 	// иметь локальный backend без Bridge и Bridge без backend (ADR-064).
 	st, own, err := openStorage(cfg, dg)
 	if err != nil {
-		d.cancel()
 		return nil, err
 	}
 	if st != nil {
@@ -191,18 +226,58 @@ func New(cfg Config) (*Dispatcher, error) {
 		d.st, d.feed, d.box, d.ownStorage = st, feed, box, own
 	}
 
-	// P2P не зависит от Bridge: исполнитель строится и на инстансе без
-	// адресата (сигналинг доставляет вызывающий своим каналом, ADR-042).
+	// Доверие к серверу — только у транспорта фабрики. Подставленный транспорт вместе с trust — ошибка,
+	// а не тихое отключение проверки (прежде проверка молча включалась только у транспорта по умолчанию,
+	// transport-trust.md §2.2). Состояние читается ДО первого соединения: отзывы прежних запусков
+	// действуют с первого рукопожатия (ADR §4.7). Диск, не сеть — правило «New без сети» цело.
+	// ADR-137 п. 1 — и для Config, собранного кодом, а не только разобранного из config_json: иначе Go API обходил
+	// бы правила ParseConfig.
+	if err := checkSecurity(cfg); err != nil {
+		if d.ownStorage && d.st != nil {
+			_ = d.st.Close(context.Background())
+		}
+		d.cancel()
+		return nil, err
+	}
+	if cfg.TLS.Trust != nil && cfg.Transport != nil {
+		if d.ownStorage && d.st != nil {
+			_ = d.st.Close(context.Background())
+		}
+		d.cancel()
+		return nil, ErrTrustWithTransport
+	}
+	if cfg.TLS.Trust != nil {
+		d.guard = newTrustGuard(cfg.TLS.Trust)
+		d.guard.refresh = func(ctx context.Context) error { _, err := d.refreshTrust(ctx); return err }
+		d.guard.onConnected = d.startTrustRefresh
+		if err := d.openTrustState(); err != nil {
+			if d.ownStorage && d.st != nil {
+				_ = d.st.Close(context.Background())
+			}
+			d.cancel()
+			return nil, err
+		}
+	}
+
 	if cfg.P2P.DeviceKeyPath != "" {
-		exec, perr := newP2PExecutor(cfg.P2P)
+		exec, _, perr := newP2PExecutorKey(cfg.P2P)
 		if perr != nil {
-			if own {
-				_ = st.Close(context.Background())
+			if d.ownStorage && d.st != nil {
+				_ = d.st.Close(context.Background())
 			}
 			d.cancel()
 			return nil, perr
 		}
 		d.p2p = exec
+	}
+
+	// E2EE — после хранилища и ключа устройства; к серверу он идёт сессией инстанса во время вызова.
+	if err := d.openE2EE(); err != nil {
+		if d.ownStorage && d.st != nil {
+			_ = d.st.Close(context.Background())
+		}
+		d.cancel()
+		return nil, err
 	}
 
 	if cfg.Endpoint == "" {
@@ -212,7 +287,7 @@ func New(cfg Config) (*Dispatcher, error) {
 	tr := cfg.Transport
 	ownTr := false
 	if tr == nil {
-		tr = newQUICTransport(cfg)
+		tr = newTransport(cfg, d.guard)
 		ownTr = true
 	}
 
@@ -220,17 +295,25 @@ func New(cfg Config) (*Dispatcher, error) {
 		Transport:    diag.WrapTransport(tr, d.diag, diag.ConnAction),
 		Endpoint:     cfg.Endpoint,
 		SessionToken: cfg.SessionToken,
+		Device:       cfg.Device,
 		// Только action: push — отдельный режим и отдельное соединение
 		// (bridge-session.md §2.4), и он за рамками этой фазы.
-		Mode:     session.ModeAction,
-		Diag:     d.diag,
-		DiagConn: diag.ConnAction,
+		Mode: session.ModeAction,
+		// Молчание на handshake понижает маршрут лестницы (transport-trust.md §4).
+		HandshakeStall: cfg.RouteTimeout,
+		Diag:           d.diag,
+		DiagConn:       diag.ConnAction,
 	})
 	if err != nil {
 		// Ничего удерживаемого после неудачного New не остаётся — то же
 		// требование атомарности, что ADR-028 предъявляет к Photon_Create.
-		if own {
+		if ownTr {
 			tr.Close()
+		}
+		_ = d.closeLocalMedia()
+		d.closeHashtags()
+		if d.ownStorage && d.st != nil {
+			_ = d.st.Close(context.Background())
 		}
 		d.cancel()
 		return nil, fmt.Errorf("dispatcher: %w", err)
@@ -252,25 +335,34 @@ func New(cfg Config) (*Dispatcher, error) {
 // ok:false — состоявшийся вызов: err == nil, а отказ лежит в конверте
 // (ADR-038).
 func (d *Dispatcher) SendAction(action int32, payload []byte) ([]byte, error) {
-	// Чтение диагностики (819/820) само себя не наблюдает (ADR-130 §2.8):
-	// ни события, ни строки в счётчиках вызовов.
+	return d.SendActionContext(context.Background(), action, payload)
+}
+
+// SendActionContext — SendAction с контекстом вызывающего: его отмена прерывает вызов, в том числе сеть
+// локальных действий (830–832 открывают свои соединения). Пределы инстанса (CallTimeout, Photon_Destroy)
+// действуют как прежде; срабатывает то, что наступит раньше. C ABI вызывает SendAction — его поведение прежнее.
+func (d *Dispatcher) SendActionContext(cctx context.Context, action int32, payload []byte) ([]byte, error) {
+	// Каждый вызов — событие диагностики (ADR-130), кроме самих
+	// диагностических: чтение журнала не должно писать в журнал.
 	if d.diag == nil || isDiagAction(action) {
-		return d.sendAction(action, payload, nil)
+		return d.sendActionContext(cctx, action, payload, nil)
 	}
-	// Наблюдение вызова (ADR-130 §2.3, §2.5): длительность, класс исхода,
-	// вызовы в полёте. Класс — тот же Classify, что даёт код ABI: журнал и
-	// клиент видят исход одинаково. ok:false в конверте — состоявшийся
-	// вызов (ADR-038), он в журнал как отказ не попадает.
 	t0 := d.diag.CallStart()
-	var resource string // ресурс вычисляет sendAction — второй ResourceFor не нужен
-	out, err := d.sendAction(action, payload, &resource)
+	cctx = diag.StartExchange(cctx, d.diag)
+	var resource string // ресурс вычисляет sendActionContext — второй ResourceFor не нужен
+	out, err := d.sendActionContext(cctx, action, payload, &resource)
+	if resource != "" && (resource != session.ResourceLocalFeed ||
+		action >= actionLocalDeviceEnroll && action <= actionLocalDeviceEnrollStatus) {
+		diag.ActionComplete(cctx, action, Classify(err).String())
+	}
 	d.diag.CallDone(t0, action, resource, Classify(err).String(), err != nil)
 	return out, err
 }
 
-// sendAction — SendAction без наблюдения; порядок проверок см. у SendAction.
-// resourceOut, если не nil, получает ресурс действия (для диагностики).
-func (d *Dispatcher) sendAction(action int32, payload []byte, resourceOut *string) ([]byte, error) {
+func (d *Dispatcher) sendActionContext(cctx context.Context, action int32, payload []byte, resourceOut *string) ([]byte, error) {
+	if err := cctx.Err(); err != nil {
+		return nil, err
+	}
 	// 1. Код действия. Ровно та же проверка, что делает session.Do первой
 	//    строкой; здесь она нужна раньше, чтобы не зависеть от наличия
 	//    сессии — её может не быть вовсе.
@@ -309,12 +401,13 @@ func (d *Dispatcher) sendAction(action int32, payload []byte, resourceOut *strin
 		// вызова: 100 МБ по медленной сети идут дольше. Её предел — свой,
 		// и отменяется она так же — Photon_Destroy отменяет d.ctx.
 		budget := d.cfg.CallTimeout
-		if isMediaFileAction(action) {
+		if isMediaFileAction(action) || action == actionLocalMediaSend || action == actionLocalMediaCacheFetch || action == 890 {
 			budget = mediaTransferTimeout
 		}
 		lctx, lcancel := context.WithTimeout(d.ctx, budget)
 		defer lcancel()
-		return d.localAction(lctx, action, payload)
+		defer context.AfterFunc(cctx, lcancel)()
+		return d.localAction(diag.LinkExchange(lctx, cctx), action, payload)
 	}
 
 	// 4. Адресат.
@@ -328,16 +421,20 @@ func (d *Dispatcher) sendAction(action int32, payload []byte, resourceOut *strin
 
 	ctx, cancel := context.WithTimeout(d.ctx, d.cfg.CallTimeout)
 	defer cancel()
+	defer context.AfterFunc(cctx, cancel)()
+	ctx = diag.LinkExchange(ctx, cctx)
 
-	if err := d.ensureReady(ctx); err != nil {
-		return nil, err
-	}
-
-	resp, err := d.sess.Do(ctx, action, payload)
-	if err != nil {
-		return nil, err
-	}
-	return envelope(resp)
+	return session.RetryExchange(ctx, func() ([]byte, bool, error) {
+		if err := d.ensureReady(ctx); err != nil {
+			return nil, session.IsTransientExchange(err), err
+		}
+		resp, err := d.sess.Do(ctx, action, payload)
+		if err != nil {
+			return nil, session.MayRepeatAction(action, payload) && session.IsTransientExchange(err), err
+		}
+		out, err := envelope(resp)
+		return out, false, err
+	})
 }
 
 // ensureReady возвращает управление, когда сессия подключена.
@@ -366,7 +463,7 @@ func (d *Dispatcher) ensureReady(ctx context.Context) error {
 	}
 	a := d.attempt
 	if a == nil {
-		a = &connectAttempt{done: make(chan struct{})}
+		a = &connectAttempt{done: make(chan struct{}), trace: ctx}
 		d.attempt = a
 		d.inflight.Add(1)
 		go d.connectOnce(a)
@@ -395,12 +492,14 @@ func (d *Dispatcher) connectOnce(a *connectAttempt) {
 	defer cancel()
 
 	t0 := d.diag.ConnStart(diag.ConnAction)
-	err := d.sess.Connect(cctx)
+	err := d.sess.Connect(diag.LinkExchange(cctx, a.trace))
 	d.diag.ConnResult(diag.ConnAction, t0, Classify(err).String(), err == nil)
 
 	d.mu.Lock()
 	d.attempt = nil
 	d.mu.Unlock()
+	// Статус — после первой попытки подключения при любом её исходе (trust_status сессии не требует).
+	d.startTrustRefresh()
 
 	a.err = err
 	close(a.done)
@@ -447,8 +546,16 @@ func (d *Dispatcher) Close() error {
 	}
 
 	var err error
+	if cerr := d.closeLocalMedia(); cerr != nil {
+		err = cerr
+	}
+	d.e2eeMu.Lock()
+	d.closeHashtags()
+	d.e2eeMu.Unlock()
 	if d.sess != nil {
-		err = d.sess.Close()
+		if cerr := d.sess.Close(); err == nil {
+			err = cerr
+		}
 	}
 	// Медиасоединение — после выхода всех вызовов (inflight.Wait выше).
 	d.mu.Lock()

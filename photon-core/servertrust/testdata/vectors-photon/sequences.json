@@ -1,0 +1,534 @@
+{
+  "format": "photon-server-trust-vectors/1",
+  "test_only": "ТОЛЬКО ДЛЯ ТЕСТОВ. Корни, промежуточные и листы созданы генератором servertrust/gen_test.go; закрытые ключи не сохранялись. Не использовать как рабочие.",
+  "roots": [
+    "-----BEGIN CERTIFICATE-----\nMIIBiDCCAS+gAwIBAgIQAK5isgAyAQBnuxzu5fkqPDAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhQSE9UT04gVEVTVCBPTkxZIHJvb3QgUjEwHhcNMjUxMTAxMDAwMDAw\nWhcNNDYxMDI3MDAwMDAwWjAjMSEwHwYDVQQDExhQSE9UT04gVEVTVCBPTkxZIHJv\nb3QgUjEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASKO+VfMOSq435C11s7n6Hf\n7DrJ9KUqx7NaVP4awvdKqrKqdfB5bCD0MzFzJPenXJ3LdXijP1xe1gEdKOoJd3cK\no0UwQzAOBgNVHQ8BAf8EBAMCAQYwEgYDVR0TAQH/BAgwBgEB/wIBAjAdBgNVHQ4E\nFgQUGV3UUQ3hXNiuO6/GKq+mBiim3c8wCgYIKoZIzj0EAwIDRwAwRAIgCUgs3l+V\nNKkezFM5PSVYi/3Zq/Rh96k9+mBh5WMSTncCIG8GOe8qvos4fgHJeU2827m923Gf\ndjyjRd+YUg+veC5j\n-----END CERTIFICATE-----\n",
+    "-----BEGIN CERTIFICATE-----\nMIIBiTCCAS6gAwIBAgIPNxxyqLcDmfg8WhsVjw1LMAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGFBIT1RPTiBURVNUIE9OTFkgcm9vdCBSMjAeFw0yNTExMDEwMDAwMDBa\nFw00NjEwMjcwMDAwMDBaMCMxITAfBgNVBAMTGFBIT1RPTiBURVNUIE9OTFkgcm9v\ndCBSMjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABO8v3xn6/3Ykonm/iD0MeACo\nNOrphYkxck80pNXCF8ws59uM80eusHQpx7pHr3z+OqngHhAZZmCi6/58HzY8oA6j\nRTBDMA4GA1UdDwEB/wQEAwIBBjASBgNVHRMBAf8ECDAGAQH/AgECMB0GA1UdDgQW\nBBR98kPA0aGkGbxp9g5BSJkkA43N8jAKBggqhkjOPQQDAgNJADBGAiEAtlBX8QiU\nvbw0WEf55EINF1axk9IZQPXgFvdgIQ+EcOwCIQC5JuLYte/5mS5S58tFwHtkDOG0\nBJKUARL/AQbcp7ZBDg==\n-----END CERTIFICATE-----\n",
+    "-----BEGIN CERTIFICATE-----\nMIIBhzCCAS6gAwIBAgIPKpxcCY3z0p/+rVKEmMj5MAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGFBIT1RPTiBURVNUIE9OTFkgcm9vdCBSMzAeFw0yNTExMDEwMDAwMDBa\nFw00NjEwMjcwMDAwMDBaMCMxITAfBgNVBAMTGFBIT1RPTiBURVNUIE9OTFkgcm9v\ndCBSMzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABEqyJOXQAvrKwLE/KV8R6l8l\nxSswZxTnkUVvkS1r2mhUcxwlzYEri3UHRSRqzN4ZMTkMeNPCl/a3ZfCg3BTTQEqj\nRTBDMA4GA1UdDwEB/wQEAwIBBjASBgNVHRMBAf8ECDAGAQH/AgECMB0GA1UdDgQW\nBBQbvVLPmVXEw8CDHrtMGnKOqOab5TAKBggqhkjOPQQDAgNHADBEAiAQ4/FTVfoz\nUwu2HnaWsFxJ9/Q1Of4kepYajDXf//xpnAIgMyaiNcOr27LvnmWn6OJ68aWk+qah\nIL7l9xzQXuvdszE=\n-----END CERTIFICATE-----\n"
+  ],
+  "endpoints": {
+    "bridge": "1.3.6.1.4.1.32473.1.1",
+    "enstor": "1.3.6.1.4.1.32473.1.2"
+  },
+  "certs": {
+    "I_bridge": "-----BEGIN CERTIFICATE-----\nMIIB2jCCAYCgAwIBAgIPKPJ+XFzZ5gglv6Fcu04LMAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGFBIT1RPTiBURVNUIE9OTFkgcm9vdCBSMTAeFw0yNjEwMDIwMDAwMDBa\nFw0zMTEwMzEwMDAwMDBaMCQxIjAgBgNVBAMMGVBIT1RPTiBURVNUIE9OTFkgSV9i\ncmlkZ2UwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQn3YD4eexZgPFVNds1AoZo\n1j/8et9T9Ku5MzvxIItnHEFPPD1ipBLlS+AT1OFTr7lPD7U4X70NzBPSGg+cu4c0\no4GVMIGSMA4GA1UdDwEB/wQEAwIBBjATBgNVHSUEDDAKBggrBgEFBQcDATASBgNV\nHRMBAf8ECDAGAQH/AgEAMB0GA1UdDgQWBBSd6NGs6Jh99aJBwSB51AjyvvJUoDAf\nBgNVHSMEGDAWgBQZXdRRDeFc2K47r8Yqr6YGKKbdzzAXBgNVHSAEEDAOMAwGCisG\nAQQBgf1ZAQEwCgYIKoZIzj0EAwIDSAAwRQIgQQMtLX+WpQSQao9lh1p3thk21EY/\nX+uA/TLNvEUzcxUCIQCf4F2vKOoA2rP7UCQf4aYBYqAapENn8cRIj4m6rpySSQ==\n-----END CERTIFICATE-----\n",
+    "I_bridge_R2": "-----BEGIN CERTIFICATE-----\nMIIB4TCCAYagAwIBAgIPcFKaVcjI8Y1wdu3Tx45KMAoGCCqGSM49BAMCMCMxITAf\nBgNVBAMTGFBIT1RPTiBURVNUIE9OTFkgcm9vdCBSMjAeFw0yNjEwMDIwMDAwMDBa\nFw0zMTEwMzEwMDAwMDBaMCoxKDAmBgNVBAMMH1BIT1RPTiBURVNUIE9OTFkgSV9i\ncmlkZ2UgYnkgUjIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARjVJRnnMovAJpb\nsmMM/hlHtL7+B59glUSrZgiirZX1nTvKEEhnEiVZUTh3B38HEzIBJqAfKHQ0pZtj\nJEIIH5CGo4GVMIGSMA4GA1UdDwEB/wQEAwIBBjATBgNVHSUEDDAKBggrBgEFBQcD\nATASBgNVHRMBAf8ECDAGAQH/AgEAMB0GA1UdDgQWBBSI9CWa5gqnHVe5+LN1udVl\nzAnZgjAfBgNVHSMEGDAWgBR98kPA0aGkGbxp9g5BSJkkA43N8jAXBgNVHSAEEDAO\nMAwGCisGAQQBgf1ZAQEwCgYIKoZIzj0EAwIDSQAwRgIhAIm5ERD+0Hd1jjEnJqam\n/A9sqQ/cIXHS8n9LV7YzY8uOAiEArDfr8j1lv3xkmIUphM9P+Rj9+OjRjxqw0X+D\nrscpwr0=\n-----END CERTIFICATE-----\n",
+    "I_enstor": "-----BEGIN CERTIFICATE-----\nMIIB2zCCAYGgAwIBAgIQANPbUJ0WWsk/1qMBbk4+WDAKBggqhkjOPQQDAjAjMSEw\nHwYDVQQDExhQSE9UT04gVEVTVCBPTkxZIHJvb3QgUjEwHhcNMjYxMDAyMDAwMDAw\nWhcNMzExMDMxMDAwMDAwWjAkMSIwIAYDVQQDDBlQSE9UT04gVEVTVCBPTkxZIElf\nZW5zdG9yMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwMZEsniFScBzaT2BEmjK\n+qQ2UWUEaT6KdAaXLD7guetoXnvohjBleQMrASS1TO2kZBEQNjpcbeDy4gHZiXKc\nfaOBlTCBkjAOBgNVHQ8BAf8EBAMCAQYwEwYDVR0lBAwwCgYIKwYBBQUHAwEwEgYD\nVR0TAQH/BAgwBgEB/wIBADAdBgNVHQ4EFgQUNoAA5HR2DaPNO0EO/7Dos2kHUIww\nHwYDVR0jBBgwFoAUGV3UUQ3hXNiuO6/GKq+mBiim3c8wFwYDVR0gBBAwDjAMBgor\nBgEEAYH9WQECMAoGCCqGSM49BAMCA0gAMEUCIHtsvQpOFFnfvlj3bRkBPHccpBGf\nBHemcYcIJM3mpYj8AiEA9c8x6xmKFHZEHkVCWrOZHHCccw5MVttLcGxEozVWt00=\n-----END CERTIFICATE-----\n",
+    "L_bridge": "-----BEGIN CERTIFICATE-----\nMIIByjCCAXCgAwIBAgIQAPEZfULjXIHrkamO6QGCZjAKBggqhkjOPQQDAjAkMSIw\nIAYDVQQDDBlQSE9UT04gVEVTVCBPTkxZIElfYnJpZGdlMB4XDTI2MTAzMTAwMDAw\nMFoXDTI2MTIxNTAwMDAwMFowJzElMCMGA1UEAxMcUEhPVE9OIFRFU1QgT05MWSBs\nZWFmIGJyaWRnZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABBI/Mj+MK95v+gTi\n6tlZHZFaeuXlUkYYwHFovjT0YGFISWAI3rB8IqxxPObKpIkISIWuKdDbAxmFwNjH\nSUjlKH+jgYAwfjAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwEw\nDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBSd6NGs6Jh99aJBwSB51AjyvvJUoDAP\nBgNVHREECDAGhwTLAHEKMBcGA1UdIAQQMA4wDAYKKwYBBAGB/VkBATAKBggqhkjO\nPQQDAgNIADBFAiEAnFuKOSnxztuECvx+i/+uJyvAzwQLE1K8l+pwiTKa6IsCIB0K\nvnWqi22WgIaDRkQ3XIkUfuayCfEtqGjKF0AcTNj4\n-----END CERTIFICATE-----\n",
+    "L_bridge_R2": "-----BEGIN CERTIFICATE-----\nMIIB1jCCAXygAwIBAgIPEWydqwbrqTyL6tUOGWV3MAoGCCqGSM49BAMCMCoxKDAm\nBgNVBAMMH1BIT1RPTiBURVNUIE9OTFkgSV9icmlkZ2UgYnkgUjIwHhcNMjYxMDMx\nMDAwMDAwWhcNMjYxMjE1MDAwMDAwWjAuMSwwKgYDVQQDEyNQSE9UT04gVEVTVCBP\nTkxZIGxlYWYgYnJpZGdlIHZpYSBSMjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IA\nBDsruT635CB4LIZbtEbbH+sNKFd6iAU6wc/xlCeW0hH1T2EwvRak0Pv5nI0QeFsx\nk0V2X0RHAasixkpTk41gmMyjgYAwfjAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAww\nCgYIKwYBBQUHAwEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBSI9CWa5gqnHVe5\n+LN1udVlzAnZgjAPBgNVHREECDAGhwTLAHEKMBcGA1UdIAQQMA4wDAYKKwYBBAGB\n/VkBATAKBggqhkjOPQQDAgNIADBFAiBcWfKwaoP6C+6K6WP0n5zus3CLVoFJ5Qug\nB+I6W1twPAIhALhmJ2ZzpCy5rOnhyXqn6xBDvtayjwH4HOnMDEMAwAd6\n-----END CERTIFICATE-----\n",
+    "L_enstor": "-----BEGIN CERTIFICATE-----\nMIIByTCCAW+gAwIBAgIPadoaQmx2mjbn9b8GSnw3MAoGCCqGSM49BAMCMCQxIjAg\nBgNVBAMMGVBIT1RPTiBURVNUIE9OTFkgSV9lbnN0b3IwHhcNMjYxMDMxMDAwMDAw\nWhcNMjYxMjE1MDAwMDAwWjAnMSUwIwYDVQQDExxQSE9UT04gVEVTVCBPTkxZIGxl\nYWYgZW5zdG9yMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEZECS0nzb13FTYRpL\n2EOQWLvGb/4F+Ggb15SfiWku6ek6l3ebxcgYeu6fcFQRHSsi5PCJlUS27ugSY7CR\ncul8PKOBgDB+MA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDATAM\nBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFDaAAOR0dg2jzTtBDv+w6LNpB1CMMA8G\nA1UdEQQIMAaHBMsAcQswFwYDVR0gBBAwDjAMBgorBgEEAYH9WQECMAoGCCqGSM49\nBAMCA0gAMEUCIQDGcROiMq7TdJugNLZS3xDicRWWjbTWQYni/uGqdN1YfAIgITFa\n8+ZBqh/1FP1hCUlP4XZ9lHXktGQBPZ6Mpspqvos=\n-----END CERTIFICATE-----\n"
+  },
+  "envelopes": {
+    "baseline_v1": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjoxLCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTAyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==\",\"signatures\":[{\"sig\":\"MEUCIQDU8aTZq4ZlO7ERYw1m/aESg/ksvp0/N4HUElc2UrgHvQIgLgQYAD730iBosY/xyTn89BJ2tfTRraXMPYIPuswvV1k=\"},{\"sig\":\"MEUCIDkPc/D2Gn1AcKuqn2+wE/O0/Al2IM32Ehp1757CzOtOAiEA5/oJsWF+CPbG2ZVH+WVl4GKN+kuXSQMlJCg/S8FU7z0=\"}]}",
+    "v6_R3_only": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=\",\"signatures\":[{\"sig\":\"MEUCIQDuS5nLNbx395umJ5Wqox5ehJtrhw2YrWqG710tNDsDQgIgZOoFZ3HqDrwGZYRN8wCwWlA2iViycMT17322YiQ0ntE=\"}]}",
+    "v6_bad_date": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTExLTAyVDA2OjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=\",\"signatures\":[{\"sig\":\"MEUCIDMC7UE2rTwsTHDTvzDuApk+3LCF6XnA+X08DTsQ4nZAAiEA1negNa7feLSg0upQ2TamK4VUA4PfNITjhC+mfFnStKA=\"},{\"sig\":\"MEQCIHvT9Url9Qi80gxDhdnnR2JpMm/q0kW8ipGL7oY12ZmoAiBVWMd3TfgcTcAnsJplJGmMYDxEIq78byIEsmOBg3nZGA==\"}]}",
+    "v6_distrust_R1": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOlsiQmZ1NkRwUkdfdVF3WGNDWWNyOXR6eDJrX1FfY013NWE0SVk1MV8tc1BhOCJdfQ==\",\"signatures\":[{\"sig\":\"MEUCIAdQtBLHK8vlapKFpkRv9wZfsRPEK/hJCmYRKdkDg9AGAiEAzxemwALZ8tk+sZmvCVIzTHX+rCYug2xRtdIah3Af5qI=\"},{\"sig\":\"MEQCICOgdREVVqpglD4KxYgBAutjIUMq2gufEUUkYySjLutPAiAJPwpcnUNiQ5GVYdCXNnVcN5H9bTCW5wx3MPJBl8yuxQ==\"}]}",
+    "v6_far_future": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTMxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==\",\"signatures\":[{\"sig\":\"MEUCIQDnTFleJhKGKusYI3kUuVWI7QVdwg6irU2rGcCl2DwIBgIgW+ahNRMzj4O4jHnaYXMkApSMkL9nHmz5tD37JaDi2BY=\"},{\"sig\":\"MEYCIQC/5StwCMBSmw5G9/QQEpro4uyQwJnqZG4VkwHauN5UWgIhAJkto2+3VO6WV9Nrx3EiylDmca/DgxjdBJapTeh6rlhm\"}]}",
+    "v6_revoke_Ib": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=\",\"signatures\":[{\"sig\":\"MEUCID0s33uhQ2ZfQh8PymLH1IumzQYEQAQLrPbXM7bg0dz4AiEAqT1hIKBINV/tuyL9rw+9+bSGJCBwZAb51XIXiOTuFZY=\"},{\"sig\":\"MEUCIQDJGnhz9GnfuxGm8gnhFwTEtVXO9/Dtfl0LJAw32eXuMAIgfgPgkZxdd9WkGrKWMLTzX/jSomzriN1kCwIE3712RrU=\"}]}",
+    "v7_R1R2_distrust_R2": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo3LCJpc3N1ZWRfYXQiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOlsiRXlwX1FoZDZpT2lhX1k4QXdYNy1wTTFLRmRmWEtCMlo0aEhOdUgtZXJvVSJdfQ==\",\"signatures\":[{\"sig\":\"MEUCIQCLCWId7gZVMwb/KGffxwf07tjV+lhWa39EtcgxxkoCiwIgUpKITe6T/RDvUO4RBZsNA6ud5Plqvv4oNlrHdlzuzMo=\"},{\"sig\":\"MEYCIQCLqx9j+KNLS2fNcSxqyDMqs7/kH8X2ZSKqUhBS5TCqRwIhAMa85ECDQYE7/T5kFqVEloGsioPBVFqDub+rmnS+8h8z\"}]}",
+    "v7_R1_distrusts_R2": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo3LCJpc3N1ZWRfYXQiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOlsiRXlwX1FoZDZpT2lhX1k4QXdYNy1wTTFLRmRmWEtCMlo0aEhOdUgtZXJvVSJdfQ==\",\"signatures\":[{\"sig\":\"MEUCIG7uN0xHDROsjgUJM1X6ui+glKhUxaHAuR5OwAQjQQDZAiEA95WeGdatvO/Wd/x86uJF4N4KAsQRM2wMnIk4Crl7Vw4=\"}]}",
+    "v7_fixed": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo3LCJpc3N1ZWRfYXQiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=\",\"signatures\":[{\"sig\":\"MEUCIDNhFUBPVK3GNuw7OGnYkjiU47YBNWncZ/qfDKq+lKSgAiEAvrNS/LFcGySYRj6Rvp7xS2RsDTV/PT2Ahf0tVnaBAYU=\"},{\"sig\":\"MEUCIGrPDNRcNs6X4C6GOwf2LeKkvoaGrG5sact9sLCsBNYBAiEAk2Ontk6htEOV6AWicmzukvobd1jyHfp7Xwh5kPpnITo=\"}]}",
+    "v7_omits_Ib": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo3LCJpc3N1ZWRfYXQiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==\",\"signatures\":[{\"sig\":\"MEYCIQC7TBuTaCDfzD0oEAIIBwhFV7nUSZGAY0WzSPVe6Ti8mwIhALHDCzp5pxRAeoG8kv0MTVFfb6IA95Ma/hGriAevNl9R\"},{\"sig\":\"MEYCIQCYTHdSKZrgaqK9R/ryS+xC1HiAsddOlW1dg887S2zZOwIhAKmpQVjXc+xR8anehA3B4HCoNPUzXThGuxe1tiGu9zYz\"}]}",
+    "vmax_R1": "{\"payloadType\":\"application/vnd.photon.server-trust-status.v1+json\",\"payload\":\"eyJ2ZXJzaW9uIjo5MDA3MTk5MjU0NzQwOTkxLCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==\",\"signatures\":[{\"sig\":\"MEYCIQC31yZuC+RM8NoZ4YXApi8v4txEOAtqr3YOPQukU4DTDAIhAO5aHoNbenNvDsL1ACZFD3+i3rZQ7xdhxp2wELADxJsz\"}]}"
+  },
+  "vectors": [
+    {
+      "name": "q01-recovery-client-correct-clock",
+      "why": "клиент A (часы верны): v6 с датой +30 ч отвергнут; v7 применён; отзыв действует; старый v6 снова отвергнут",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "v6_bad_date",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "status:3"
+        },
+        {
+          "op": "status",
+          "envelope": "v7_fixed",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "revoked"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge_R2",
+            "I_bridge_R2"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        },
+        {
+          "op": "status",
+          "envelope": "v6_bad_date",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "status:3"
+        }
+      ],
+      "final_state": {
+        "version": 7,
+        "payload_b64": "eyJ2ZXJzaW9uIjo3LCJpc3N1ZWRfYXQiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY",
+          "hWkGFCH-fp1PwCCJvyzQo7hDr3Wvq5dyfQ1Aw4dzDNE"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-11-01T00:00:00Z"
+      }
+    },
+    {
+      "name": "q02-recovery-client-clock-ahead",
+      "why": "клиент B (часы +40 ч, R-TIME): v6 принят, но t_floor ограничен U; v7 применён (7 \u003e 6); старый v6 — устаревший",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "v6_bad_date",
+          "clock": "2026-11-02T16:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        },
+        {
+          "op": "status",
+          "envelope": "v7_fixed",
+          "clock": "2026-11-02T16:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-02T16:00:00Z",
+          "expect": "revoked"
+        },
+        {
+          "op": "status",
+          "envelope": "v6_bad_date",
+          "clock": "2026-11-02T16:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "stale"
+        }
+      ],
+      "final_state": {
+        "version": 7,
+        "payload_b64": "eyJ2ZXJzaW9uIjo3LCJpc3N1ZWRfYXQiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY",
+          "hWkGFCH-fp1PwCCJvyzQo7hDr3Wvq5dyfQ1Aw4dzDNE"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-11-01T00:00:00Z"
+      }
+    },
+    {
+      "name": "q03-recovery-fresh-client",
+      "why": "клиент C (первый запуск): базовый v1, затем сразу v7 (v6 не видел)",
+      "state": {
+        "version": 0,
+        "payload_b64": "",
+        "revoked": [],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": null
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "baseline_v1",
+          "clock": "2026-11-01T00:00:00Z",
+          "baseline": true,
+          "expect": "applied"
+        },
+        {
+          "op": "status",
+          "envelope": "v7_fixed",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "revoked"
+        }
+      ],
+      "final_state": {
+        "version": 7,
+        "payload_b64": "eyJ2ZXJzaW9uIjo3LCJpc3N1ZWRfYXQiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY",
+          "hWkGFCH-fp1PwCCJvyzQo7hDr3Wvq5dyfQ1Aw4dzDNE"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-11-01T00:00:00Z"
+      }
+    },
+    {
+      "name": "q04-rtime-far-future-not-bricking",
+      "why": "часы +59 сут принимают статус с датой +60 сут, но t_floor := U; после исправления часов лист принимается",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "v6_far_future",
+          "clock": "2026-12-30T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge_R2",
+            "I_bridge_R2"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        }
+      ],
+      "final_state": {
+        "version": 6,
+        "payload_b64": "eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTMxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-11-01T00:00:00Z"
+      }
+    },
+    {
+      "name": "q05-no-restore-by-omission",
+      "why": "v7 не перечисляет ранее отозванный I_bridge — отзыв сохраняется",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "v6_revoke_Ib",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        },
+        {
+          "op": "status",
+          "envelope": "v7_omits_Ib",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "revoked"
+        }
+      ],
+      "final_state": {
+        "version": 7,
+        "payload_b64": "eyJ2ZXJzaW9uIjo3LCJpc3N1ZWRfYXQiOiIyMDI2LTExLTAxVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY",
+          "hWkGFCH-fp1PwCCJvyzQo7hDr3Wvq5dyfQ1Aw4dzDNE"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-11-01T00:00:00Z"
+      }
+    },
+    {
+      "name": "q06-recheck-after-apply",
+      "why": "оба соединения приняты; после отзыва I_bridge перепроверка закрывает только bridge",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_enstor",
+            "I_enstor"
+          ],
+          "endpoint": "enstor",
+          "addr": "203.0.113.11",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        },
+        {
+          "op": "status",
+          "envelope": "v6_revoke_Ib",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "revoked"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_enstor",
+            "I_enstor"
+          ],
+          "endpoint": "enstor",
+          "addr": "203.0.113.11",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        }
+      ],
+      "final_state": {
+        "version": 6,
+        "payload_b64": "eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY",
+          "hWkGFCH-fp1PwCCJvyzQo7hDr3Wvq5dyfQ1Aw4dzDNE"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T23:00:00Z"
+      }
+    },
+    {
+      "name": "q07-root-compromise",
+      "why": "R2+R3 недоверяют R1; цепочка через R1 отвергнута, через R2 принята; R1 больше ничего не меняет",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "v6_distrust_R1",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge",
+            "I_bridge"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "untrusted"
+        },
+        {
+          "op": "chain",
+          "chain": [
+            "L_bridge_R2",
+            "I_bridge_R2"
+          ],
+          "endpoint": "bridge",
+          "addr": "203.0.113.10",
+          "clock": "2026-11-01T00:00:00Z",
+          "expect": "ok"
+        },
+        {
+          "op": "status",
+          "envelope": "v7_R1_distrusts_R2",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "status:5"
+        },
+        {
+          "op": "status",
+          "envelope": "v7_R1R2_distrust_R2",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "status:5"
+        }
+      ],
+      "final_state": {
+        "version": 6,
+        "payload_b64": "eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOlsiQmZ1NkRwUkdfdVF3WGNDWWNyOXR6eDJrX1FfY013NWE0SVk1MV8tc1BhOCJdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [
+          "Bfu6DpRG_uQwXcCYcr9tzx2k_Q_cMw5a4IY51_-sPa8"
+        ],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T23:00:00Z"
+      }
+    },
+    {
+      "name": "q08-two-roots-lost",
+      "why": "доступен один корень: статус не меняется (R-2ROOTS)",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "v6_R3_only",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "status:5"
+        }
+      ],
+      "final_state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      }
+    },
+    {
+      "name": "q09-no-version-exhaustion",
+      "why": "R1 подписал максимальную версию — отвергнуто; затем v6 от R2+R3 применяется",
+      "state": {
+        "version": 5,
+        "payload_b64": "eyJ2ZXJzaW9uIjo1LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIyVDAwOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIl0sImRpc3RydXN0ZWRfcm9vdHMiOltdfQ==",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-22T00:00:00Z"
+      },
+      "steps": [
+        {
+          "op": "status",
+          "envelope": "vmax_R1",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "status:5"
+        },
+        {
+          "op": "status",
+          "envelope": "v6_revoke_Ib",
+          "clock": "2026-11-01T00:00:00Z",
+          "u": "2026-11-01T00:00:00Z",
+          "expect": "applied"
+        }
+      ],
+      "final_state": {
+        "version": 6,
+        "payload_b64": "eyJ2ZXJzaW9uIjo2LCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTMxVDIzOjAwOjAwWiIsInJldm9rZWRfaW50ZXJtZWRpYXRlcyI6WyJWU29OSk41Zk9fTFN4cjJsOVpkVldKVzZMYmlBYjNKRmRBRGdidDcwdXpZIiwiaFdrR0ZDSC1mcDFQd0NDSnZ5elFvN2hEcjNXdnE1ZHlmUTFBdzRkekRORSJdLCJkaXN0cnVzdGVkX3Jvb3RzIjpbXX0=",
+        "revoked": [
+          "VSoNJN5fO_LSxr2l9ZdVWJW6LbiAb3JFdADgbt70uzY",
+          "hWkGFCH-fp1PwCCJvyzQo7hDr3Wvq5dyfQ1Aw4dzDNE"
+        ],
+        "distrusted": [],
+        "min_leaf_not_before": null,
+        "t_floor": "2026-10-31T23:00:00Z"
+      }
+    }
+  ]
+}

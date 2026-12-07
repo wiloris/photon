@@ -580,3 +580,134 @@ func TestDeviceAuthInput_FormatIsPinned(t *testing.T) {
 		t.Fatalf("домен теряется на пустом challenge: %q", deviceAuthInput(nil))
 	}
 }
+
+// LookupDevice — только чтение: находит зарегистрированное, не находит отозванное, не трогает LastSeen.
+func TestLookupDevice(t *testing.T) {
+	idp := newMockIdentityProvider()
+	svc := New(newTestStorage(t), newTestIdentity(), idp)
+	idp.addToken("tok", ports.ExternalIdentity{Provider: "google", Subject: "s1"})
+	acc, err := svc.LoginOrRegister(context.Background(), "tok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair, _ := svc.identity.Generate(context.Background())
+	dev, err := svc.RegisterDevice(context.Background(), acc.PhotonID, pair.Public, "phone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.LookupDevice(context.Background(), pair.Public)
+	if err != nil || got.DeviceID != dev.DeviceID || !got.LastSeen.Equal(dev.LastSeen) {
+		t.Fatalf("LookupDevice: %+v %v", got, err)
+	}
+	if err := svc.RevokeDevice(context.Background(), pair.Public); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.LookupDevice(context.Background(), pair.Public); !errors.Is(err, ErrDeviceNotFound) {
+		t.Fatalf("отозванное устройство найдено: %v", err)
+	}
+}
+
+// RegisterFirstDevice — только для аккаунта без устройств; ReplaceDevices удаляет все и регистрирует новое.
+func TestRegisterFirstAndReplaceDevices(t *testing.T) {
+	ctx := context.Background()
+	idp := newMockIdentityProvider()
+	svc := New(newTestStorage(t), newTestIdentity(), idp)
+	idp.addToken("tok", ports.ExternalIdentity{Provider: "google", Subject: "s1"})
+	acc, _ := svc.LoginOrRegister(ctx, "tok")
+	a, _ := svc.identity.Generate(ctx)
+	b, _ := svc.identity.Generate(ctx)
+	c, _ := svc.identity.Generate(ctx)
+	if _, err := svc.RegisterFirstDevice(ctx, acc.PhotonID, a.Public, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.RegisterFirstDevice(ctx, acc.PhotonID, b.Public, "b"); !errors.Is(err, ErrAccountHasDevices) {
+		t.Fatalf("второе «первое» устройство: %v", err)
+	}
+	if _, err := svc.LookupDevice(ctx, b.Public); !errors.Is(err, ErrDeviceNotFound) {
+		t.Fatal("отвергнутое устройство записано")
+	}
+	_, _ = svc.RegisterDevice(ctx, acc.PhotonID, b.Public, "b")
+	dev, removed, err := svc.ReplaceDevices(ctx, acc.PhotonID, c.Public, "c")
+	if err != nil || len(removed) != 2 {
+		t.Fatalf("ReplaceDevices: %v, удалено %d", err, len(removed))
+	}
+	for _, k := range []ports.PublicKey{a.Public, b.Public} {
+		if _, err := svc.LookupDevice(ctx, k); !errors.Is(err, ErrDeviceNotFound) {
+			t.Fatal("старое устройство осталось после восстановления")
+		}
+	}
+	if got, err := svc.LookupDevice(ctx, c.Public); err != nil || got.DeviceID != dev.DeviceID {
+		t.Fatalf("новое устройство: %v", err)
+	}
+	if l, _ := svc.ListDevices(ctx, acc.PhotonID); len(l) != 1 {
+		t.Fatalf("устройств %d", len(l))
+	}
+}
+
+func TestAccountExists(t *testing.T) {
+	ctx := context.Background()
+	idp := newMockIdentityProvider()
+	svc := New(newTestStorage(t), newTestIdentity(), idp)
+	idp.addToken("tok", ports.ExternalIdentity{Provider: "google", Subject: "s1"})
+	acc, _ := svc.LoginOrRegister(ctx, "tok")
+	if ok, err := svc.AccountExists(ctx, acc.PhotonID); !ok || err != nil {
+		t.Fatalf("существующий: %v %v", ok, err)
+	}
+	if ok, err := svc.AccountExists(ctx, "000000000"); ok || err != nil {
+		t.Fatalf("несуществующий: %v %v", ok, err)
+	}
+}
+
+// RegisterDeviceApproved: подтверждающее устройство проверяется в той же транзакции; отказ consume откатывает
+// регистрацию.
+func TestRegisterDeviceApproved(t *testing.T) {
+	ctx := context.Background()
+	idp := newMockIdentityProvider()
+	svc := New(newTestStorage(t), newTestIdentity(), idp)
+	idp.addToken("a", ports.ExternalIdentity{Provider: "google", Subject: "a"})
+	idp.addToken("b", ports.ExternalIdentity{Provider: "google", Subject: "b"})
+	accA, _ := svc.LoginOrRegister(ctx, "a")
+	accB, _ := svc.LoginOrRegister(ctx, "b")
+	appr, _ := svc.identity.Generate(ctx)
+	other, _ := svc.identity.Generate(ctx)
+	newKey, _ := svc.identity.Generate(ctx)
+	dA, _ := svc.RegisterFirstDevice(ctx, accA.PhotonID, appr.Public, "a")
+	dB, _ := svc.RegisterFirstDevice(ctx, accB.PhotonID, other.Public, "b")
+	if _, err := svc.RegisterDeviceApproved(ctx, accA.PhotonID, newKey.Public, "n", other.Public, dB.DeviceID, nil); !errors.Is(err, ErrApproverNotRegistered) {
+		t.Fatalf("подтверждение устройством чужого аккаунта: %v", err)
+	}
+	if _, err := svc.RegisterDeviceApproved(ctx, accA.PhotonID, newKey.Public, "n", appr.Public, "не тот id", nil); !errors.Is(err, ErrApproverNotRegistered) {
+		t.Fatalf("чужой device_id подтверждающего: %v", err)
+	}
+	boom := errors.New("boom")
+	if _, err := svc.RegisterDeviceApproved(ctx, accA.PhotonID, newKey.Public, "n", appr.Public, dA.DeviceID, func(ports.WriteTx) error { return boom }); !errors.Is(err, boom) {
+		t.Fatalf("consume: %v", err)
+	}
+	if _, err := svc.LookupDevice(ctx, newKey.Public); !errors.Is(err, ErrDeviceNotFound) {
+		t.Fatal("регистрация не откатилась при отказе consume")
+	}
+	_ = svc.RevokeDevice(ctx, appr.Public)
+	if _, err := svc.RegisterDeviceApproved(ctx, accA.PhotonID, newKey.Public, "n", appr.Public, dA.DeviceID, nil); !errors.Is(err, ErrApproverNotRegistered) {
+		t.Fatalf("подтверждение отозванным: %v", err)
+	}
+	_ = dB
+}
+
+// ADR-138: VerifyWithNonce принимает токен только с nonce операции; пустой nonce — отказ.
+func TestVerifyWithNonce(t *testing.T) {
+	ctx := context.Background()
+	idp := newMockIdentityProvider()
+	svc := New(newTestStorage(t), newTestIdentity(), idp)
+	idp.addToken("tok", ports.ExternalIdentity{Provider: "google", Subject: "s", Nonce: "N1"})
+	if _, err := svc.VerifyWithNonce(ctx, "tok", "N1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"", "N2", "N1x"} {
+		if _, err := svc.VerifyWithNonce(ctx, "tok", n); !errors.Is(err, ErrNonceMismatch) {
+			t.Fatalf("nonce %q: %v", n, err)
+		}
+	}
+	if _, err := svc.LoginOrRegisterVerified(ctx, ports.ExternalIdentity{}); err == nil {
+		t.Fatal("пустая личность принята")
+	}
+}

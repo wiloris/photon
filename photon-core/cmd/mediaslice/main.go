@@ -50,7 +50,7 @@ import (
 )
 
 var (
-	addr     = flag.String("addr", "bridge.example.net:4443", "адрес Bridge")
+	addr     = flag.String("addr", "127.0.0.1:4443", "адрес Bridge")
 	sessionA = flag.String("session", "", "Session ID субъекта A (обязателен)")
 	sessionB = flag.String("session-b", "",
 		"Session ID постороннего субъекта B; без него проверка чужого media_id НЕ ВЫПОЛНЯЕТСЯ")

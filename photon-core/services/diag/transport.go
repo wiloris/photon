@@ -42,7 +42,44 @@ func WrapTransport(inner ports.Transport, d *Diag, conn Conn) ports.Transport {
 	if d == nil || inner == nil {
 		return inner
 	}
-	return &Transport{inner: inner, d: d, conn: conn}
+	t := &Transport{inner: inner, d: d, conn: conn}
+	// Необязательный интерфейс транспорта проходит сквозь обёртку ровно тогда,
+	// когда его реализует обёрнутый: иначе наблюдение меняло бы поведение.
+	// session.BrokenReporter (понижение маршрута лестницы) ищется приведением
+	// типа на Config.Transport; спрятанный обёрткой, он выключал бы переход
+	// с молчащего QUIC на TCP (transport-trust.md §4).
+	if r, ok := inner.(brokenReporter); ok {
+		return &reportingTransport{Transport: t, r: r}
+	}
+	return t
+}
+
+// brokenReporter — форма session.BrokenReporter. Объявлена здесь, а не
+// импортирована: session импортирует diag.
+type brokenReporter interface {
+	ReportBroken(endpoint ports.Endpoint)
+}
+
+type reportingTransport struct {
+	*Transport
+	r brokenReporter
+}
+
+func (t *reportingTransport) ReportBroken(endpoint ports.Endpoint) { t.r.ReportBroken(endpoint) }
+
+// channelBinder — форма session.ChannelBinder: TLS exporter соединения,
+// которым вход устройства привязывается к каналу (ADR-136 п. 2).
+type channelBinder interface {
+	ExportKeyingMaterial(label string, context []byte, length int) ([]byte, error)
+}
+
+type bindingConnection struct {
+	*connection
+	b channelBinder
+}
+
+func (c *bindingConnection) ExportKeyingMaterial(label string, context []byte, length int) ([]byte, error) {
+	return c.b.ExportKeyingMaterial(label, context, length)
 }
 
 // Connect — см. ports.Transport. Событие dial: адрес endpoint, длительность,
@@ -56,6 +93,7 @@ func WrapTransport(inner ports.Transport, d *Diag, conn Conn) ports.Transport {
 // — подставлять заявленный endpoint значило бы выдать попытку за путь.
 // family пишется, только если remote — IP-адрес; иначе поля нет.
 func (t *Transport) Connect(ctx context.Context, endpoint ports.Endpoint) (ports.Connection, error) {
+	ctx = StartExchange(ctx, t.d)
 	t0 := monotime()
 	c, err := t.inner.Connect(ctx, endpoint)
 	t1 := monotime()
@@ -82,7 +120,11 @@ func (t *Transport) Connect(ctx context.Context, endpoint ports.Endpoint) (ports
 	if err != nil {
 		return nil, err
 	}
-	return &connection{Connection: c, d: t.d, conn: t.conn}, nil
+	wc := &connection{Connection: c, d: t.d, conn: t.conn}
+	if b, ok := c.(channelBinder); ok {
+		return &bindingConnection{connection: wc, b: b}, nil
+	}
+	return wc, nil
 }
 
 // familyOf — семейство адреса "host:port" по самому адресу: "IPv4",
@@ -125,6 +167,13 @@ type connection struct {
 	ports.Connection
 	d    *Diag
 	conn Conn
+}
+
+func (c *connection) MarkRouteBroken() bool {
+	if route, ok := c.Connection.(interface{ MarkRouteBroken() bool }); ok {
+		return route.MarkRouteBroken()
+	}
+	return false
 }
 
 // Close — событие conn_closed с причиной "local": соединение закрыл сам

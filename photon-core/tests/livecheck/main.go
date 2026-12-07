@@ -54,7 +54,7 @@ import (
 )
 
 var (
-	addr       = flag.String("addr", "bridge.example.net:4443", "адрес Bridge")
+	addr       = flag.String("addr", "vpn.wiloris.ru:4443", "адрес Bridge")
 	sessionID  = flag.String("session", "", "Session ID Mattermost (обязателен)")
 	mode       = flag.String("mode", "subscribe", "subscribe | action | lost | dispatch")
 	keepalive  = flag.Duration("keepalive", 0, "KeepAlivePeriod клиента; 0 — как в проде")

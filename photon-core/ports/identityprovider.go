@@ -1,13 +1,13 @@
 // Package ports — см. storage.go для общих правил пакета.
 package ports
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // ExternalIdentity — claims, извлечённые из проверенного ID-токена
-// внешнего Identity Provider. Минимальный набор полей, необходимый
-// Account Service для поиска/создания Account — не полный набор
-// OIDC-claims (нет имени, аватара, локали и т.п. — это на будущее, по
-// подтверждённой потребности, а не заранее).
+// внешнего Identity Provider. Дополнительные данные профиля опциональны.
 type ExternalIdentity struct {
 	// Provider — стабильный идентификатор Identity Provider (выбирается
 	// реализацией адаптера, например "google", "apple" или иной — не
@@ -31,6 +31,18 @@ type ExternalIdentity struct {
 	// Email — может быть пустым, если IdP его не предоставляет.
 	// Не используется как ключ поиска Account.
 	Email string
+
+	// Profile claims are optional and have no effect on account matching.
+	GivenName, FamilyName, DisplayName, PictureURL string
+
+	// Nonce — claim "nonce" токена (OIDC Core §3.1.2.1); пусто, если его нет. Адаптер обязан заполнять поле:
+	// по нему вызывающий привязывает токен к своей операции (ADR-138). Порт nonce не сверяет — сверяет
+	// services/account (VerifyWithNonce), чтобы правило было одно и его нельзя было забыть в адаптере.
+	Nonce string
+
+	// IssuedAt, ExpiresAt — claims "iat" и "exp". ExpiresAt нужен вызывающему, чтобы хранить запись об
+	// использованном токене ровно до его истечения (ADR-138). Нулевое — claim отсутствует.
+	IssuedAt, ExpiresAt time.Time
 }
 
 // IdentityProvider — порт проверки внешнего OAuth/OIDC ID-токена.

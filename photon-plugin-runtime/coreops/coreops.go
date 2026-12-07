@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/wiloris/photon/photon-core/ports"
-	"github.com/wiloris/photon/photon-core/services/p2phost"
 	"github.com/wiloris/photon/photon-plugin-runtime/ipc"
 )
 
@@ -148,10 +147,9 @@ const maxWorkPayloadBytes = 64 << 10
 type Handler struct {
 	cfg Config
 
-	// p2p — единый P2P-исполнитель Core (services/p2phost) с владельцем-
-	// плагином. Реестр по-прежнему принадлежит runtime (ADR-076 §3.8): у
-	// плагина только непрозрачная строка handle. nil — композиция без P2P.
-	p2p *p2phost.Executor
+	// p2p — реестр P2P-сессий. Принадлежит runtime (ADR-076 §3.8): у
+	// плагина только непрозрачная строка handle.
+	p2p *p2pRegistry
 }
 
 var _ ipc.Handler = (*Handler)(nil)
@@ -198,15 +196,7 @@ func New(cfg Config) (*Handler, error) {
 				cfg.P2PEstablishTimeout, ipc.DefaultRequestTimeout)
 		}
 	}
-	h := &Handler{cfg: cfg}
-	if cfg.P2P != nil {
-		ex, err := newP2PExecutor(cfg)
-		if err != nil {
-			return nil, err
-		}
-		h.p2p = ex
-	}
-	return h, nil
+	return &Handler{cfg: cfg, p2p: newP2PRegistry()}, nil
 }
 
 // Handle — см. ipc.Handler.

@@ -414,64 +414,6 @@ func TestT8_DoRejectsUnknownActionWithoutNetwork(t *testing.T) {
 	}
 }
 
-// ── T-8a: локальные коды 800–899 на провод не выходят (ADR-130 §2.8) ───────
-//
-// Второй рубеж локальности: диспетчер исполняет сотню 800–899 сам, но сессия
-// не полагается на это и отвергает такие коды до открытия стрима. Проверяется
-// каждый код сотни из enum Action — включая будущие (диагностика 819/820):
-// код, добавленный в proto, попадает сюда без правки теста. Сессия готова
-// (иначе отказ ErrNotReady ничего бы не доказывал), сервер ответил бы ok на
-// любой стрим — значит отказ даёт только новая проверка.
-func TestT8a_LocalActionsNeverReachTheWire(t *testing.T) {
-	conn := newFakeConn(t, okHandshake(map[string]interface{}{"ok": true}))
-	tr := &fakeTransport{conn: conn}
-	s, err := New(Config{Transport: tr, Endpoint: "fake://bridge", SessionToken: "tok", Mode: ModeAction})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	t.Cleanup(func() { s.Close() })
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := s.Connect(ctx); err != nil {
-		t.Fatalf("Connect: %v", err)
-	}
-	streams, connects := conn.streamsOpened(), tr.connectCount()
-
-	checked := 0
-	for code := range photonpb.Action_name {
-		if code < 800 || code > 899 {
-			continue
-		}
-		checked++
-		if _, err := s.Do(ctx, code, []byte(`{}`)); !errors.Is(err, ErrLocalAction) {
-			t.Errorf("Do(%d): err = %v, want ErrLocalAction", code, err)
-		}
-		if _, err := s.DoStream(ctx, code, []byte(`{}`), nil, nil); !errors.Is(err, ErrLocalAction) {
-			t.Errorf("DoStream(%d): err = %v, want ErrLocalAction", code, err)
-		}
-		if _, err := s.DoStream(ctx, code, []byte(`{}`), strings.NewReader("body"), nil); !errors.Is(err, ErrLocalAction) {
-			t.Errorf("DoStream(%d, body): err = %v, want ErrLocalAction", code, err)
-		}
-	}
-	if checked == 0 {
-		t.Fatal("в enum Action нет кодов 800–899 — тест ничего не проверил")
-	}
-	if got := conn.streamsOpened() - streams; got != 0 {
-		t.Errorf("открыто %d стримов на локальные коды, want 0", got)
-	}
-	if got := tr.connectCount() - connects; got != 0 {
-		t.Errorf("установлено %d соединений на локальные коды, want 0", got)
-	}
-
-	// Сетевой код соседней сотни по-прежнему уходит: рубеж не шире своей сотни.
-	if _, err := s.Do(ctx, int32(photonpb.Action_ACTION_MEDIA_UPLOAD), []byte(`{}`)); errors.Is(err, ErrLocalAction) {
-		t.Errorf("сетевой код 700 отвергнут как локальный: %v", err)
-	}
-	if conn.streamsOpened() == streams {
-		t.Error("сетевой код не открыл стрим — проверка отвергает больше, чем сотню 800–899")
-	}
-}
-
 // ── T-9: подмена кодека не требует правок сессии ────────────────────────────
 //
 // Проверяет границу ADR-034 п.4: если бы JSON протёк наружу интерфейса, этот

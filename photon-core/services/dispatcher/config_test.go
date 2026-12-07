@@ -8,7 +8,7 @@ import (
 func TestParseConfig_BridgeSection(t *testing.T) {
 	cfg, err := ParseConfig([]byte(`{
 		"bridge": {
-			"endpoint": "bridge.example.net:4443",
+			"endpoint": "vpn.wiloris.ru:4443",
 			"session_token": "sid",
 			"connect_timeout_ms": 1000,
 			"call_timeout_ms": 2000,
@@ -19,7 +19,7 @@ func TestParseConfig_BridgeSection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseConfig: %v", err)
 	}
-	if cfg.Endpoint != "bridge.example.net:4443" || cfg.SessionToken != "sid" {
+	if cfg.Endpoint != "vpn.wiloris.ru:4443" || cfg.SessionToken != "sid" {
 		t.Fatalf("cfg = %+v", cfg)
 	}
 	if cfg.ConnectTimeout != time.Second || cfg.CallTimeout != 2*time.Second || cfg.KeepAlive != 3*time.Second {

@@ -75,7 +75,7 @@ func (c *Client) ProfileUpload(ctx context.Context, req ProfileUploadRequest, bo
 // объявленной длины с совпавшим SHA-256.
 func (c *Client) ProfileDownload(ctx context.Context, mediaID string, sink io.Writer) (*ProfileMedia, error) {
 	var info ProfileMedia
-	err := c.downloadStream(ctx, int32(photonpb.Action_ACTION_PROFILE_MEDIA_DOWNLOAD), mediaID, sink,
+	err := c.downloadStream(ctx, int32(photonpb.Action_ACTION_PROFILE_MEDIA_DOWNLOAD), downloadRequest{MediaID: mediaID}, sink,
 		func(data []byte) (string, string, int64, error) {
 			if err := json.Unmarshal(data, &info); err != nil {
 				return "", "", 0, err

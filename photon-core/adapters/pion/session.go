@@ -41,8 +41,8 @@ type session struct {
 	nextID   uint16
 	closed   bool
 
-	bidi chan streamPair
-	uni  chan streamPair
+	bidi chan *streamPair
+	uni  chan *streamPair
 
 	onClose func() // снимает сессию с учёта у адаптера
 }
@@ -52,8 +52,8 @@ func newSession(expected ports.PublicKey, onClose func()) *session {
 		peerExpected: expected,
 		ready:        make(chan struct{}),
 		failed:       make(chan struct{}),
-		bidi:         make(chan streamPair, 8),
-		uni:          make(chan streamPair, 8),
+		bidi:         make(chan *streamPair, 8),
+		uni:          make(chan *streamPair, 8),
 		onClose:      onClose,
 		// Идентификаторы потоков: инициатор чётные, отвечающий нечётные —
 		// иначе обе стороны заняли бы один и тот же id. Начальное значение
@@ -95,6 +95,21 @@ func (s *session) setAgent(agent *ice.Agent) {
 // ассоциации: заблокированные Read/Write и AcceptStream получают ошибку
 // (закрытие спускается через DTLS до ICE-агента).
 func (s *session) isLost() bool { return s.peerLost.Load() }
+
+// isDead — сессия потеряла собеседника или отказала до установления. Для
+// потоков: их io.EOF в таком состоянии — не конец данных, а смерть сессии
+// (ADR-144, ErrConnectionClosed).
+func (s *session) isDead() bool {
+	if s.isLost() {
+		return true
+	}
+	select {
+	case <-s.failed:
+		return true
+	default:
+		return false
+	}
+}
 
 func (s *session) lost() {
 	s.peerLost.Store(true)
@@ -181,14 +196,14 @@ func (s *session) OpenUniStream(ctx context.Context) (ports.SendStream, error) {
 	return &sendStream{p: p}, nil
 }
 
-func (s *session) open(ctx context.Context, dir byte) (streamPair, error) {
+func (s *session) open(ctx context.Context, dir byte) (*streamPair, error) {
 	if err := s.await(ctx); err != nil {
-		return streamPair{}, err
+		return (*streamPair)(nil), err
 	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		return streamPair{}, ports.ErrSessionFailed
+		return (*streamPair)(nil), ports.ErrSessionFailed
 	}
 	id := s.nextID
 	s.nextID += 2
@@ -197,13 +212,13 @@ func (s *session) open(ctx context.Context, dir byte) (streamPair, error) {
 
 	st, err := assoc.OpenStream(id, sctp.PayloadTypeWebRTCBinary)
 	if err != nil {
-		return streamPair{}, fmt.Errorf("pion: open stream: %w", err)
+		return (*streamPair)(nil), fmt.Errorf("pion: open stream: %w", err)
 	}
 	if err := writeDirection(st, dir); err != nil {
 		_ = st.Close()
-		return streamPair{}, err
+		return (*streamPair)(nil), err
 	}
-	return newStreamPair(st, assoc.MaxMessageSize(), s.isLost), nil
+	return newStreamPair(st, assoc.MaxMessageSize(), s.isDead), nil
 }
 
 func (s *session) AcceptStream(ctx context.Context) (ports.Stream, error) {
@@ -222,20 +237,20 @@ func (s *session) AcceptUniStream(ctx context.Context) (ports.RecvStream, error)
 	return &recvStream{p: p}, nil
 }
 
-func (s *session) accept(ctx context.Context, q chan streamPair) (streamPair, error) {
+func (s *session) accept(ctx context.Context, q chan *streamPair) (*streamPair, error) {
 	if err := s.await(ctx); err != nil {
-		return streamPair{}, err
+		return (*streamPair)(nil), err
 	}
 	select {
 	case p, ok := <-q:
 		if !ok {
-			return streamPair{}, ports.ErrSessionFailed
+			return (*streamPair)(nil), ports.ErrSessionFailed
 		}
 		return p, nil
 	case <-s.failed:
-		return streamPair{}, s.failure()
+		return (*streamPair)(nil), s.failure()
 	case <-ctx.Done():
-		return streamPair{}, ctx.Err()
+		return (*streamPair)(nil), ctx.Err()
 	}
 }
 
@@ -254,7 +269,7 @@ func (s *session) acceptLoop() {
 			}
 			return
 		}
-		pair := newStreamPair(st, s.assoc.MaxMessageSize(), s.isLost)
+		pair := newStreamPair(st, s.assoc.MaxMessageSize(), s.isDead)
 		dir, derr := readDirection(pair.r)
 		if derr != nil {
 			// Неизвестное направление отвергает ПОТОК, не соединение.

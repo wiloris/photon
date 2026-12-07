@@ -10,16 +10,16 @@ import (
 	"testing"
 )
 
-// Поверхность C ABI после ADR-130 не выросла (§5.5): собранная
-// libphoton_core.so экспортирует ровно те функции Photon_*, что объявлены в
-// замороженном photon_core.h, — 12; версия — 1/0. Диагностика 819/820 ходит
-// через тот же Photon_SendAction.
+// Поверхность C ABI после ADR-130/137 сохраняет ровно 12 экспортируемых
+// функций Photon_*, объявленных в photon_core.h; версия — 1.1 (добавлен
+// PHOTON_ERR_UNTRUSTED_SERVER без изменения состава символов). Диагностика
+// 819/820 ходит через тот же Photon_SendAction.
 func TestABISurfaceUnchanged(t *testing.T) {
 	if testing.Short() {
 		t.Skip("собирает .so — не в -short")
 	}
-	if tsABIMajor() != 1 || tsABIMinor() != 0 {
-		t.Fatalf("PHOTON_ABI = %d.%d, want 1.0", tsABIMajor(), tsABIMinor())
+	if tsABIMajor() != 1 || tsABIMinor() != 1 {
+		t.Fatalf("PHOTON_ABI = %d.%d, want 1.1", tsABIMajor(), tsABIMinor())
 	}
 	hdr, err := os.ReadFile("photon_core.h")
 	if err != nil {

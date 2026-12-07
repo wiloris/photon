@@ -22,7 +22,7 @@ type p2pNode struct {
 	pub []byte
 }
 
-func writeDeviceKey(t *testing.T, dir string) (string, []byte) {
+func writeP2PDeviceKey(t *testing.T, dir string) (string, []byte) {
 	t.Helper()
 	id := edadapter.New()
 	pair, err := id.Generate(context.Background())
@@ -38,7 +38,7 @@ func writeDeviceKey(t *testing.T, dir string) (string, []byte) {
 
 func newP2PNode(t *testing.T) p2pNode {
 	t.Helper()
-	path, pub := writeDeviceKey(t, t.TempDir())
+	path, pub := writeP2PDeviceKey(t, t.TempDir())
 	raw, _ := json.Marshal(map[string]any{"p2p": map[string]any{
 		"device_key_path": path, "peer_loss_timeout_ms": 3000, "establish_timeout_ms": 15000,
 	}})
@@ -221,7 +221,7 @@ func TestP2PDeviceKeyRequirements(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "absent.key")); !os.IsNotExist(err) {
 		t.Fatal("Core создал device.key — идентичность создаёт только ENGRAM (ADR-069 §5)")
 	}
-	path, _ := writeDeviceKey(t, dir)
+	path, _ := writeP2PDeviceKey(t, dir)
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatal(err)
 	}

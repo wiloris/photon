@@ -47,10 +47,11 @@ typedef enum {
     PHOTON_ERR_INTERNAL,
     PHOTON_ERR_ABI_MISMATCH,
     PHOTON_ERR_INVALID_ACTION,
+    PHOTON_ERR_UNTRUSTED_SERVER,
 } PhotonResult;
 
 #define PHOTON_ABI_MAJOR 1
-#define PHOTON_ABI_MINOR 0
+#define PHOTON_ABI_MINOR 1
 
 typedef void (*PhotonEventCallback)(const char* event_json, void* user_data);
 

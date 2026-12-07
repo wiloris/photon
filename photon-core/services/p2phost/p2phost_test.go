@@ -384,6 +384,10 @@ func (s *fakeStream) Read(p []byte) (int, error)  { return s.r.Read(p) }
 func (s *fakeStream) Write(p []byte) (int, error) { return s.w.Write(p) }
 func (s *fakeStream) Close() error                { return nil }
 
+// Abort и StopReceiving — часть порта с ADR-144; подделке они не нужны.
+func (s *fakeStream) Abort() error         { return nil }
+func (s *fakeStream) StopReceiving() error { return nil }
+
 type fakeSession struct {
 	peer ports.PublicKey
 	st   *fakeStream

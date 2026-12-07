@@ -124,6 +124,20 @@ func TestVerifyIDToken_ValidToken(t *testing.T) {
 	}
 }
 
+func TestVerifiedOptionalProfileClaims(t *testing.T) {
+	env := newTestEnv(t)
+	claims := validClaims()
+	claims.GivenName = json.RawMessage(`"Ada"`)
+	claims.FamilyName = json.RawMessage(`42`)
+	claims.DisplayName = json.RawMessage(`"Ada Lovelace"`)
+	claims.PictureURL = json.RawMessage(`"https://lh3.googleusercontent.com/a/example"`)
+	ext, err := env.adapter.VerifyIDToken(context.Background(), env.buildToken(t, claims, testKid, false))
+	if err != nil || ext.GivenName != "Ada" || ext.FamilyName != "" || ext.DisplayName != "Ada Lovelace" ||
+		ext.PictureURL != "https://lh3.googleusercontent.com/a/example" {
+		t.Fatalf("profile claims: %+v; %v", ext, err)
+	}
+}
+
 func TestVerifyIDToken_AlternateIssuerFormat(t *testing.T) {
 	env := newTestEnv(t)
 	claims := validClaims()
@@ -286,5 +300,63 @@ func TestNew_UsesDefaultGoogleJWKSURL(t *testing.T) {
 	a := New(testClientID)
 	if a.keys.jwksURL != defaultJWKSURL {
 		t.Fatalf("New() jwksURL = %q, want %q", a.keys.jwksURL, defaultJWKSURL)
+	}
+}
+
+// ADR-138: nonce, iat и exp токена выходят наружу; строгий адаптер требует client ID и iat не из будущего.
+func TestVerifyIDToken_NonceAndStrict(t *testing.T) {
+	env := newTestEnv(t)
+	claims := validClaims()
+	claims.Nonce = "n-123"
+	ext, err := env.adapter.VerifyIDToken(context.Background(), env.buildToken(t, claims, testKid, false))
+	if err != nil || ext.Nonce != "n-123" || ext.ExpiresAt.Unix() != claims.Exp || ext.IssuedAt.Unix() != claims.Iat {
+		t.Fatalf("claims наружу: %+v %v", ext, err)
+	}
+	if _, err := NewStrict(""); !errors.Is(err, ErrNoClientID) {
+		t.Fatalf("строгий без client ID: %v", err)
+	}
+	strict := newForTest(testClientID, env.server.Client(), env.server.URL+"/certs")
+	strict.strict = true
+	future := validClaims()
+	future.Iat = time.Now().Add(time.Hour).Unix()
+	if _, err := strict.VerifyIDToken(context.Background(), env.buildToken(t, future, testKid, false)); !errors.Is(err, ports.ErrTokenInvalid) {
+		t.Fatalf("iat из будущего принят строгим: %v", err)
+	}
+	noIat := validClaims()
+	noIat.Iat = 0
+	if _, err := strict.VerifyIDToken(context.Background(), env.buildToken(t, noIat, testKid, false)); !errors.Is(err, ports.ErrTokenInvalid) {
+		t.Fatalf("без iat принят строгим: %v", err)
+	}
+	if _, err := strict.VerifyIDToken(context.Background(), env.buildToken(t, validClaims(), testKid, false)); err != nil {
+		t.Fatalf("годный токен строгим: %v", err)
+	}
+}
+
+// Несколько OAuth-клиентов одного развёртывания: aud Android (web client ID) и Desktop (клиент «Desktop app»)
+// принимаются одним сервером, чужой aud — нет. Пустой список или пустой элемент — ошибка конструктора.
+func TestNewStrictAudiences(t *testing.T) {
+	env := newTestEnv(t)
+	a, err := NewStrictAudiences("web.apps.example", "desktop.apps.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.keys = env.adapter.keys
+	for aud, want := range map[string]bool{"web.apps.example": true, "desktop.apps.example": true, testClientID: false, "": false} {
+		c := validClaims()
+		c.Aud = aud
+		_, err := a.VerifyIDToken(context.Background(), env.buildToken(t, c, testKid, false))
+		if (err == nil) != want {
+			t.Errorf("aud %q: err %v, ожидалось принять %v", aud, err, want)
+		}
+	}
+	noIat := validClaims()
+	noIat.Aud, noIat.Iat = "web.apps.example", 0
+	if _, err := a.VerifyIDToken(context.Background(), env.buildToken(t, noIat, testKid, false)); !errors.Is(err, ports.ErrTokenInvalid) {
+		t.Fatalf("строгость потеряна: без iat принят: %v", err)
+	}
+	for _, bad := range [][]string{nil, {""}, {"web", ""}} {
+		if _, err := NewStrictAudiences(bad...); !errors.Is(err, ErrNoClientID) {
+			t.Errorf("NewStrictAudiences(%q): %v", bad, err)
+		}
 	}
 }

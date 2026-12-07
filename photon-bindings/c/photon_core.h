@@ -117,7 +117,7 @@ extern "C" {
  * пользуется тем, что появилось между ними).
  */
 #define PHOTON_ABI_MAJOR 1
-#define PHOTON_ABI_MINOR 0
+#define PHOTON_ABI_MINOR 1
 
 uint32_t Photon_GetABIVersion(void);
 
@@ -154,6 +154,16 @@ typedef enum {
                                      почти наверняка ошибся числом, а не
                                      форматом, и заслуживает точной
                                      диагностики. */
+    PHOTON_ERR_UNTRUSTED_SERVER, /* ABI 1.1 (ADR-137 п. 3): отказ подлинности
+                                     сервера — цепочка ServerTrust, отзыв,
+                                     недоверие, устаревшая свежесть статуса
+                                     (ADR-135), сужение доверия во время
+                                     подключения. Не сетевой сбой: повтор
+                                     без изменения состояния доверия даст
+                                     тот же отказ. Причина — в
+                                     Photon_GetLastError. Приложение, не
+                                     знающее кода, трактует его как
+                                     PHOTON_ERR_INTERNAL. */
 } PhotonResult;
 
 /*

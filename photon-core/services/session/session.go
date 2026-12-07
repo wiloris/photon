@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/wiloris/photon/photon-core/ports"
 	"github.com/wiloris/photon/photon-core/services/diag"
@@ -20,6 +22,16 @@ const (
 	StateReady
 	StateFailed
 	StateClosed
+)
+
+// Пределы кадров, читаемых от сервера. Подлинность сервера (ServerTrust) не делает размер его кадра
+// разумным, а без ServerTrust сервер и вовсе не проверен: один бесконечный ответ исчерпал бы память
+// клиента. Превышение — ErrMalformedFrame. Двоичный хвост потоковых ответов (DoStream) ограничивает
+// вызывающий по body_length (media-transfer.md §3).
+const (
+	MaxAckBytes      = 1 << 20
+	MaxResponseBytes = 32 << 20
+	MaxPushBytes     = 4 << 20
 )
 
 func (s State) String() string {
@@ -49,9 +61,25 @@ type Config struct {
 	SessionToken string
 	Mode         Mode
 
+	// Device — вход устройства (Photon Server, ADR-136) вместо SessionToken: доказательство владения ключом,
+	// привязанное к TLS exporter соединения. Вместе с SessionToken — ошибка New.
+	Device DeviceSigner
+
 	// Codec — nil означает JSONCodec (ADR-034: JSON — формат по умолчанию и
 	// единственный сейчас).
 	Codec Codec
+
+	// HandshakeStall — сколько ждать ответа сервера на handshake после
+	// установления соединения (docs/transport-trust.md §4). Молчание дольше —
+	// ErrHandshakeStall, маршрут понижается (BrokenReporter), и Connect
+	// повторяется в пределах того же ctx. 0 — отдельного предела нет, только
+	// ctx вызывающего.
+	HandshakeStall time.Duration
+
+	// MaxStreamBody — предел тела, принимаемого DoStream в sink; 0 — DefaultMaxStreamBody. Длину тела
+	// объявляет сервер, и без предела приёмника он мог бы записать в sink (файл) сколько угодно
+	// (media-transfer.md §3: длина вне 1…max_media_bytes отвергается приёмником).
+	MaxStreamBody int64
 
 	// Diag — диагностика инстанса (ADR-130); nil — не наблюдается. DiagConn
 	// — какое из соединений инстанса держит эта сессия. Переходы состояний
@@ -60,6 +88,40 @@ type Config struct {
 	Diag     *diag.Diag
 	DiagConn diag.Conn
 }
+
+// DefaultMaxStreamBody — предел тела по умолчанию; равен MaxMediaBytes Bridge.
+const DefaultMaxStreamBody int64 = 100 << 20
+
+// limitWriter — sink с пределом: запись сверх left не выполняется вовсе.
+type limitWriter struct {
+	w    io.Writer
+	left int64
+}
+
+func (l *limitWriter) Write(p []byte) (int, error) {
+	if int64(len(p)) > l.left {
+		return 0, ErrBodyTooLarge
+	}
+	n, err := l.w.Write(p)
+	l.left -= int64(n)
+	return n, err
+}
+
+// BrokenReporter — необязательный интерфейс транспорта: понизить маршрут
+// последнего соединения на endpoint, потому что оно установилось, но не
+// работает. Реализует services/autodial.Dialer. Не часть ports (ADR-020).
+type BrokenReporter interface {
+	ReportBroken(endpoint ports.Endpoint)
+}
+
+// maxStallRetries — сколько раз Connect переподключается после
+// ErrHandshakeStall. Без предела ctx без дедлайна крутил бы цикл вечно, если
+// молчат все маршруты.
+const maxStallRetries = 3
+
+// silentLimit — сколько вызовов Do подряд, истёкших по времени без единого
+// байта ответа, объявляют соединение сломанным (docs/transport-trust.md §4).
+const silentLimit = 2
 
 // Session — соединение с Bridge и его жизненный цикл.
 //
@@ -89,6 +151,10 @@ type Session struct {
 	// lost различает две причины StateFailed: неудачный Connect и обрыв уже
 	// установленной связи. Снаружи это ErrNotReady против ErrConnectionLost.
 	lost bool
+
+	// silent — вызовов Do подряд, истёкших без единого байта ответа на
+	// текущем соединении.
+	silent int
 }
 
 // New создаёт сессию. Сети не касается — соединение устанавливает Connect.
@@ -109,9 +175,16 @@ func New(cfg Config) (*Session, error) {
 		return nil, fmt.Errorf("session: unknown mode %q", cfg.Mode)
 	}
 
+	if cfg.Device != nil && cfg.SessionToken != "" {
+		return nil, errors.New("session: Device и SessionToken вместе — неоднозначно, какой вход предъявлять")
+	}
+
 	codec := cfg.Codec
 	if codec == nil {
 		codec = JSONCodec{}
+	}
+	if cfg.MaxStreamBody <= 0 {
+		cfg.MaxStreamBody = DefaultMaxStreamBody
 	}
 
 	return &Session{
@@ -164,16 +237,27 @@ func (s *Session) Connect(ctx context.Context) error {
 		}
 	}()
 
-	conn, err := s.cfg.Transport.Connect(cctx, s.cfg.Endpoint)
-	if err != nil {
-		return s.failConnect(fmt.Errorf("session: connect: %w", err))
+	var conn ports.Connection
+	for attempt := 0; ; attempt++ {
+		c, err := s.cfg.Transport.Connect(cctx, s.cfg.Endpoint)
+		if err != nil {
+			return s.failConnect(fmt.Errorf("session: connect: %w", err))
+		}
+		err = s.handshakeStalled(cctx, c)
+		if err == nil {
+			conn = c
+			break
+		}
+		c.Close()
+		// Молчание на handshake — не отказ сервера: маршрут понижается, и
+		// следующая попытка в пределах того же ctx идёт по другому. Отказ,
+		// отмена и прочее — конец Connect.
+		r, canReport := s.cfg.Transport.(BrokenReporter)
+		if !errors.Is(err, ErrHandshakeStall) || !canReport || cctx.Err() != nil || attempt >= maxStallRetries {
+			return s.failConnect(err)
+		}
+		markRouteBroken(r, s.cfg.Endpoint, c)
 	}
-
-	if err := s.handshakeCancelable(cctx, conn); err != nil {
-		conn.Close()
-		return s.failConnect(err)
-	}
-
 	s.mu.Lock()
 	// Close мог произойти, пока шёл handshake. Тогда соединение закрывается,
 	// а сессия остаётся закрытой: воскрешать её нельзя (bridge-session.md
@@ -190,6 +274,7 @@ func (s *Session) Connect(ctx context.Context) error {
 	s.conn = conn
 	s.state = StateReady
 	s.lost = false
+	s.silent = 0
 	s.mu.Unlock()
 	s.noteState(StateConnecting, StateReady)
 
@@ -219,9 +304,13 @@ func (s *Session) Connect(ctx context.Context) error {
 //
 // Состояние меняется только из Ready: обрыв, обнаруженный после Close, не
 // должен воскрешать сессию в Failed (bridge-session.md §6, п. 4).
-func (s *Session) markLost(err error) error {
+//
+// И только если conn — всё ещё ТЕКУЩЕЕ соединение: операция, начатая на
+// прежнем соединении, узнаёт о его смерти уже после повторного Connect, и
+// её поздняя ошибка не должна объявить потерянным новое, живое соединение.
+func (s *Session) markLost(conn ports.Connection, err error) error {
 	s.mu.Lock()
-	changed := s.state == StateReady
+	changed := s.state == StateReady && s.conn == conn
 	if changed {
 		s.state = StateFailed
 		s.lost = true
@@ -232,6 +321,28 @@ func (s *Session) markLost(err error) error {
 		s.cfg.Diag.SessionFailed(s.cfg.DiagConn, "lost", failText(err))
 	}
 	return fmt.Errorf("%w: %w", ErrConnectionLost, err)
+}
+
+// Interrupt рвёт текущее соединение Ready-сессии так, как если бы оно оборвалось: сессия переходит в
+// Failed и переподключается при следующем Connect — с новым рукопожатием и, значит, новой проверкой TLS.
+// Нужен ServerTrust: после применения статуса, отзывающего доверие, открытые соединения не должны
+// жить по старому состоянию (ADR «Доверие к серверу» §4.4 п. 7). На неготовой сессии ничего не делает.
+func (s *Session) Interrupt() {
+	s.mu.Lock()
+	if s.state != StateReady {
+		s.mu.Unlock()
+		return
+	}
+	conn := s.conn
+	s.conn = nil
+	s.state = StateFailed
+	s.lost = true
+	s.mu.Unlock()
+	s.noteState(StateReady, StateFailed)
+	s.cfg.Diag.SessionFailed(s.cfg.DiagConn, "lost", "interrupt")
+	if conn != nil {
+		_ = conn.Close()
+	}
 }
 
 // failConnect переводит сессию в Failed, не затирая уже наступивший Closed.
@@ -276,6 +387,78 @@ func failText(err error) string {
 	return "transport"
 }
 
+// handshakeStalled — handshake, ограниченный HandshakeStall. Истечение именно
+// этого предела при живом ctx вызывающего — ErrHandshakeStall.
+func (s *Session) handshakeStalled(ctx context.Context, conn ports.Connection) error {
+	if s.cfg.HandshakeStall <= 0 {
+		return s.handshakeCancelable(ctx, conn)
+	}
+	hctx, cancel := context.WithTimeout(ctx, s.cfg.HandshakeStall)
+	defer cancel()
+	err := s.handshakeCancelable(hctx, conn)
+	if err != nil && ctx.Err() == nil && errors.Is(hctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("%w (%v)", ErrHandshakeStall, s.cfg.HandshakeStall)
+	}
+	return err
+}
+
+// noteSilent отмечает вызов, истёкший без единого байта ответа. silentLimit
+// таких подряд на одном соединении — соединение сломано: оно закрывается,
+// сессия переходит в Failed как при обрыве, маршрут понижается. Следующий
+// вызов переподключится — со следующего маршрута лестницы.
+func (s *Session) noteSilent(conn ports.Connection) {
+	s.mu.Lock()
+	if s.state != StateReady || s.conn != conn {
+		s.mu.Unlock()
+		return
+	}
+	s.silent++
+	if s.silent < silentLimit {
+		s.mu.Unlock()
+		return
+	}
+	s.conn = nil
+	s.state = StateFailed
+	s.lost = true
+	s.silent = 0
+	s.mu.Unlock()
+	s.noteState(StateReady, StateFailed)
+	s.cfg.Diag.SessionFailed(s.cfg.DiagConn, "lost", "silent")
+	_ = conn.Close()
+	markRouteBroken(s.cfg.Transport, s.cfg.Endpoint, conn)
+}
+
+func markRouteBroken(tr any, endpoint ports.Endpoint, conn ports.Connection) {
+	if route, ok := conn.(interface{ MarkRouteBroken() bool }); ok && route.MarkRouteBroken() {
+		return
+	}
+	if reporter, ok := tr.(BrokenReporter); ok {
+		reporter.ReportBroken(endpoint)
+	}
+}
+
+// noteAnswered — ответ (любой) пришёл: счёт молчания сбрасывается.
+func (s *Session) noteAnswered(conn ports.Connection) {
+	s.mu.Lock()
+	if s.conn == conn {
+		s.silent = 0
+	}
+	s.mu.Unlock()
+}
+
+// answerCounter считает прочитанные байты: «ни одного байта ответа»
+// отличает молчащее соединение от медленного ответа.
+type answerCounter struct {
+	r io.Reader
+	n atomic.Int64
+}
+
+func (c *answerCounter) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n.Add(int64(n))
+	return n, err
+}
+
 // handshakeCancelable — handshake, прерываемый ctx (ConnectTimeout, Close).
 //
 // Чтение ack ctx не наблюдает: порт не даёт отменить чтение потока (§6 п. 6),
@@ -307,6 +490,14 @@ func (s *Session) handshakeCancelable(ctx context.Context, conn ports.Connection
 
 // handshake проводит три фрейма первого стрима: auth → mode → ack.
 func (s *Session) handshake(ctx context.Context, conn ports.Connection) error {
+	// Доказательство устройства — до открытия стрима: соединение без exporter отвергается, не отправив ничего.
+	h := Handshake{SessionToken: s.cfg.SessionToken, Mode: s.cfg.Mode, ProtocolVersion: ProtocolVersion}
+	if s.cfg.Device != nil {
+		var err error
+		if h.DeviceKey, h.DeviceSig, err = DeviceProof(ctx, conn, s.cfg.Device, ExporterLabelAuth, DeviceAuthDomain); err != nil {
+			return err
+		}
+	}
 	st, err := conn.OpenStream(ctx)
 	if err != nil {
 		return fmt.Errorf("session: open handshake stream: %w", err)
@@ -315,15 +506,11 @@ func (s *Session) handshake(ctx context.Context, conn ports.Connection) error {
 	// нужен, соединение живёт дальше.
 	defer st.Close()
 
-	if err := s.codec.WriteHandshake(st, Handshake{
-		SessionToken:    s.cfg.SessionToken,
-		Mode:            s.cfg.Mode,
-		ProtocolVersion: ProtocolVersion,
-	}); err != nil {
+	if err := s.codec.WriteHandshake(st, h); err != nil {
 		return err
 	}
 
-	ack, err := s.codec.ReadHandshakeAck(st)
+	ack, err := s.codec.ReadHandshakeAck(io.LimitReader(st, MaxAckBytes))
 	if err != nil {
 		return err
 	}
@@ -370,9 +557,6 @@ func (s *Session) Do(ctx context.Context, action int32, payload []byte) (Respons
 	if err != nil {
 		return Response{}, err
 	}
-	if resource == ResourceLocalFeed {
-		return Response{}, fmt.Errorf("%w: %d", ErrLocalAction, action)
-	}
 
 	s.mu.Lock()
 	switch s.state {
@@ -401,47 +585,70 @@ func (s *Session) Do(ctx context.Context, action int32, payload []byte) (Respons
 		if ctx.Err() != nil {
 			return Response{}, ctx.Err()
 		}
-		return Response{}, s.markLost(fmt.Errorf("session: open action stream: %w", err))
+		return Response{}, s.markLost(conn, fmt.Errorf("session: open action stream: %w", err))
 	}
+	op := &observedStream{Stream: stream}
 
 	type result struct {
 		resp Response
 		err  error
 	}
 	done := make(chan result, 1)
+	cr := &answerCounter{r: op}
 
+	// Горутина пишет, читает и завершает поток (lifecycle.go, правило 2);
+	// вызывающая горутина при отмене только прерывает его (правило 3).
 	go func() {
-		if err := s.codec.WriteRequest(stream, Request{
+		var r result
+		started := time.Now()
+		err := s.codec.WriteRequest(op, Request{
 			Action: action, Resource: resource, Payload: payload,
-		}); err != nil {
-			done <- result{err: err}
-			return
+		})
+		diag.NetworkStage(ctx, "request_write", time.Since(started), err)
+		if err != nil {
+			r.err = err
+		} else {
+			started = time.Now()
+			r.resp, r.err = s.codec.ReadResponse(io.LimitReader(cr, MaxResponseBytes))
+			diag.NetworkStage(ctx, "response_read", time.Since(started), r.err)
 		}
-		resp, err := s.codec.ReadResponse(stream)
-		done <- result{resp: resp, err: err}
+		if r.err == nil {
+			finishOK(stream)
+		} else {
+			finishAbort(stream)
+		}
+		r.err = s.lostAfter(conn, op, r.err)
+		done <- r // буферизован: горутина не ждёт ушедшего вызывающего
 	}()
+
+	answered := func(r result) (Response, error) {
+		if cr.n.Load() > 0 {
+			s.noteAnswered(conn)
+		}
+		return r.resp, r.err
+	}
 
 	select {
 	case r := <-done:
-		stream.Close()
-		return r.resp, r.err
+		return answered(r)
 
 	case <-ctx.Done():
-		// Освободить стрим полностью здесь НЕЛЬЗЯ: ports.Stream.Close —
-		// half-close только пишущей стороны, а CancelRead/CancelWrite порт
-		// намеренно не экспортирует (adapters/quic/quic.go, комментарий к
-		// stream.Close). Горутина выше останется на Read до ответа сервера
-		// или закрытия соединения.
-		//
-		// Это записанное ограничение замороженного порта, а не недоделка:
-		// bridge-session.md §6 п. 6 и §9 п. 4. Расширение порта — отдельный
-		// ADR (ADR-020), не побочный эффект этой фазы.
-		//
-		// Что здесь всё же делается: вызывающий не ждёт неотвечающий сервер
-		// дольше своего ctx, и стрим закрывается на запись — сервер видит
-		// конец запроса. done буферизован, поэтому горутина не повиснет на
-		// отправке в канал, который никто не читает.
-		stream.Close()
+		// Результат, готовый одновременно с отменой, побеждает: операция уже
+		// исполнена, и выдавать её за отменённую — неправда.
+		select {
+		case r := <-done:
+			return answered(r)
+		default:
+		}
+		// Прерывание обеих половин (ADR-144): сервер видит отказ, а не
+		// конец запроса, а Write/Read горутины выше просыпаются с
+		// ErrStreamAborted — она завершается сама, сеть здесь не ждётся.
+		finishAbort(stream)
+		// Истёк по времени без единого байта ответа — признак молчащего
+		// соединения (§4); отмена вызывающим — нет.
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) && cr.n.Load() == 0 {
+			s.noteSilent(conn)
+		}
 		return Response{}, ctx.Err()
 	}
 }
@@ -478,9 +685,6 @@ func (s *Session) DoStream(ctx context.Context, action int32, payload []byte,
 	if err != nil {
 		return Response{}, err
 	}
-	if resource == ResourceLocalFeed {
-		return Response{}, fmt.Errorf("%w: %d", ErrLocalAction, action)
-	}
 
 	s.mu.Lock()
 	switch s.state {
@@ -508,47 +712,100 @@ func (s *Session) DoStream(ctx context.Context, action int32, payload []byte,
 		if ctx.Err() != nil {
 			return Response{}, ctx.Err()
 		}
-		return Response{}, s.markLost(fmt.Errorf("session: open media stream: %w", err))
+		return Response{}, s.markLost(conn, fmt.Errorf("session: open media stream: %w", err))
+	}
+	op := &observedStream{Stream: stream}
+
+	// body и sink вызывающего — только через границу владения (lifecycle.go,
+	// правило 1). Обёртки ставятся лишь на заданные: nil остаётся nil, иначе
+	// кодек увидел бы «тело есть» там, где его нет.
+	f := &fence{}
+	var bodyR io.Reader
+	if body != nil {
+		bodyR = fencedReader{f: f, r: body}
+	}
+	var sinkW io.Writer
+	if sink != nil {
+		sinkW = fencedWriter{f: f, w: sink}
 	}
 
 	type result struct {
 		resp Response
 		err  error
 	}
-	done := make(chan result, 1)
+	done := make(chan result, 1) // не больше одной отправки
 
 	go func() {
 		req := Request{Action: action, Resource: resource, Payload: payload}
-		writeErr := s.codec.WriteRequestStream(stream, req, body)
+		writeErr := s.codec.WriteRequestStream(op, req, bodyR)
+
+		// Тело не дописано по вине ВЫЗЫВАЮЩЕГО: его body вернул ошибку.
+		// Поток прерывается — сервер видит отказ, а не короткое тело, — и
+		// вызывающий получает свою причину сейчас, а не по сроку ctx.
+		if srcErr := f.sourceErr(); srcErr != nil {
+			finishAbort(stream)
+			done <- result{err: fmt.Errorf("session: read request body: %w", srcErr)}
+			return
+		}
+		// Операция уже отдала управление (отмена): поток прерван
+		// вызывающей горутиной, читать ответ некому.
+		if f.isClosed() {
+			return
+		}
 
 		// Ответ читается ДАЖЕ ЕСЛИ запись не удалась. Сервер вправе отказать,
 		// не дочитав тело, и тогда завершение стрима с его стороны обрывает
 		// незаконченную запись клиента: ошибка записи оказывается следствием,
 		// а причина — в JSON-ответе. Вернуть здесь writeErr значило бы
 		// показать «сбой сети» вместо «нет прав» (media-transfer.md §6).
-		resp, readErr := s.codec.ReadResponseStream(stream, sink)
+		// Предел и тела (limitWriter), и всего чтения: заголовок ответа не может быть бесконечным.
+		var limited io.Writer
+		if sinkW != nil {
+			limited = &limitWriter{w: sinkW, left: s.cfg.MaxStreamBody}
+		}
+		resp, readErr := s.codec.ReadResponseStream(io.LimitReader(op, MaxResponseBytes+s.cfg.MaxStreamBody), limited)
+		var r result
 		switch {
 		case readErr != nil && writeErr != nil:
 			// Ответа нет и запись не прошла — причина в записи, она первая.
-			done <- result{err: writeErr}
+			r = result{err: writeErr}
 		case readErr != nil:
-			done <- result{resp: resp, err: readErr}
+			r = result{resp: resp, err: readErr}
 		default:
-			done <- result{resp: resp}
+			r = result{resp: resp}
 		}
+		// Ответ и тело получены целиком — штатный конец; иначе — отказ от
+		// остатка: и для сервера (он перестаёт слать), и для потока.
+		if r.err == nil {
+			finishOK(stream)
+		} else {
+			finishAbort(stream)
+		}
+		r.err = s.lostAfter(conn, op, r.err)
+		done <- r
 	}()
 
 	select {
 	case r := <-done:
-		stream.Close()
+		// Горутина могла ещё не выйти, но к body/sink после этой строки
+		// она уже не обратится.
+		f.close()
 		return r.resp, r.err
 
 	case <-ctx.Done():
-		// То же ограничение, что у Do: ports.Stream.Close — half-close только
-		// пишущей стороны, CancelRead порт не экспортирует (ADR-049 §5).
-		// Горутина останется на чтении до ответа сервера или закрытия
-		// соединения; освободить брошенный стрим клиент не может.
-		stream.Close()
+		// Сначала граница: после f.close() ни body, ни sink вызывающего
+		// горутина не тронет — закрытие дожидается её текущего обращения к
+		// ним. Затем результат, успевший одновременно с отменой: он
+		// побеждает. Иначе — прерывание обеих половин (ADR-144): сервер
+		// видит отказ, горутина просыпается с ErrStreamAborted и выходит.
+		// Сеть не ждётся.
+		f.close()
+		select {
+		case r := <-done:
+			return r.resp, r.err
+		default:
+		}
+		finishAbort(stream)
 		return Response{}, ctx.Err()
 	}
 }
@@ -591,9 +848,13 @@ func (s *Session) AcceptPush(ctx context.Context) (Push, error) {
 		}
 		// Здесь сигнал критичнее всего: у ждущего события нет следующей
 		// операции, на ошибке которой обрыв обнаружился бы.
-		return Push{}, s.markLost(fmt.Errorf("session: accept push stream: %w", err))
+		return Push{}, s.markLost(conn, fmt.Errorf("session: accept push stream: %w", err))
 	}
-	return s.codec.ReadPush(stream)
+	// Кадр события прочитан — остаток потока не нужен. Без отказа QUIC
+	// держит приёмную половину до FIN, а с ней — кредит однонаправленных
+	// потоков сервера (ADR-144, stream-contract.md §2).
+	defer stream.StopReceiving()
+	return s.codec.ReadPush(io.LimitReader(stream, MaxPushBytes))
 }
 
 // Close закрывает сессию. Идемпотентен и безопасен из любого состояния,

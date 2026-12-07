@@ -77,8 +77,8 @@ IPC-вокабуляра (ADR-030, ADR-032).
 |---|---|---|
 | `Connection` | `transport.go` | установленное соединение `Transport`; его же производит `P2P` |
 | `Stream` | `transport.go` | двунаправленный поток внутри `Connection` |
-| `SendStream` | `transport.go` | пишущая половина потока; `Close` — half-close, не закрытие приёма |
-| `RecvStream` | `transport.go` | читающая половина потока |
+| `SendStream` | `transport.go` | пишущая половина потока; `Close` — half-close (конец данных), `Abort` — прерывание отправки (ADR-144) |
+| `RecvStream` | `transport.go` | читающая половина потока; конец приёма — `io.EOF`, отказ — `StopReceiving` (ADR-144) |
 | `ReadTx` | `storage.go` | операции чтения внутри `Storage.View` |
 | `WriteTx` | `storage.go` | `ReadTx` плюс запись, внутри `Storage.Update` |
 | `Session` | `p2p.go` | `Connection` плюс `Peer()` — результат согласования `P2P` |

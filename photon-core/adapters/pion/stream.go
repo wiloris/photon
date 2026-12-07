@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sync"
+	"time"
 
 	"github.com/pion/sctp"
 	"github.com/wiloris/photon/photon-core/ports"
@@ -49,23 +51,6 @@ var (
 type sctpReader struct {
 	s   *sctp.Stream
 	rem []byte // хвост последнего SCTP-сообщения, не поместившийся в буфер
-	// lost сообщает, что сессия закрыта из-за потери собеседника (ICE
-	// failed). nil — признака нет (потоки вне сессии в тестах).
-	lost func() bool
-}
-
-// lostErr — ошибка ввода-вывода на сессии, потерявшей собеседника.
-//
-// Закрытие ассоциации из-за потери выглядит для SCTP так же, как штатный
-// разрыв, и отдало бы io.EOF — «собеседник закончил». Вызывающий (coreops,
-// ADR-076 §3.4) по io.EOF сообщает плагину remote, то есть исчезнувший
-// собеседник выглядел бы попрощавшимся. Поэтому ошибка подменяется отказом
-// сессии: потеря — это failed, а не remote.
-func lostErr(lost func() bool, err error) error {
-	if err != nil && lost != nil && lost() {
-		return fmt.Errorf("pion: peer lost: %w", ports.ErrSessionFailed)
-	}
-	return err
 }
 
 func (r *sctpReader) Read(p []byte) (int, error) {
@@ -82,7 +67,7 @@ func (r *sctpReader) Read(p []byte) (int, error) {
 		return n, nil
 	}
 	if !errors.Is(err, io.ErrShortBuffer) {
-		return n, lostErr(r.lost, err)
+		return n, err
 	}
 	// n — размер целого сообщения, а НЕ число скопированных байт: в p не
 	// записано ничего, и сообщение осталось в очереди. Перечитываем его
@@ -90,27 +75,172 @@ func (r *sctpReader) Read(p []byte) (int, error) {
 	whole := make([]byte, n)
 	got, err := r.s.Read(whole)
 	if err != nil {
-		return 0, lostErr(r.lost, err)
+		return 0, err
 	}
 	copied := copy(p, whole[:got])
 	r.rem = append(r.rem[:0], whole[copied:got]...)
 	return copied, nil
 }
 
-// streamPair — поток вместе со своим единственным читателем и пределом
-// исходящего SCTP-сообщения.
+// streamPair — поток вместе со своим единственным читателем, пределом
+// исходящего SCTP-сообщения и состоянием завершения (ADR-144,
+// docs/stream-contract.md). Указатель: состояние общее у всех обёрток потока.
+//
+// Чего SCTP не умеет и что здесь НЕ изображается: прервать один поток иначе,
+// чем закрыть его. Сброс потока (RFC 6525) — единственный механизм, и пир
+// видит его как io.EOF. Поэтому Abort гарантирует только локальное: Write
+// больше не идёт. Служебный байт «прервано» был бы протоколом поверх потока,
+// закрытие ассоциации — обрывом всех потоков сессии.
 type streamPair struct {
-	s    *sctp.Stream
-	r    *sctpReader
-	max  uint32
-	lost func() bool
+	s   *sctp.Stream
+	r   *sctpReader
+	max uint32
+	// dead — сессия отказала или потеряла собеседника. Функция, а не канал:
+	// канал failed после установления не закрывается (establish и fail делят
+	// один sync.Once, ADR-044 §5), и потерю собеседника видно только по флагу
+	// peerLost — найдено тестом p2phost TestNetworkFailureClosesWithFailed.
+	dead func() bool
+
+	mu      sync.Mutex
+	aborted bool
+	stopped bool
+	// readMu — Read вызывающего и фоновое дочитывание после StopReceiving
+	// не идут одновременно: у потока один читатель.
+	readMu sync.Mutex
 }
 
-func newStreamPair(s *sctp.Stream, maxMessage uint32, lost func() bool) streamPair {
-	return streamPair{s: s, r: &sctpReader{s: s, lost: lost}, max: maxMessage, lost: lost}
+func newStreamPair(s *sctp.Stream, maxMessage uint32, dead func() bool) *streamPair {
+	return &streamPair{s: s, r: &sctpReader{s: s}, max: maxMessage, dead: dead}
 }
 
-// write — вторая половина приведения SCTP к байтовому потоку, симметричная
+var (
+	errAborted = fmt.Errorf("pion: sending aborted: %w", ports.ErrStreamAborted)
+	errStopped = fmt.Errorf("pion: receiving stopped: %w", ports.ErrStreamAborted)
+)
+
+// sessionDead — сессия уже отказала. Best effort (stream-contract.md §6):
+// ассоциация может закрыть поток раньше, чем адаптер узнает об отказе, и
+// тогда Read успеет вернуть io.EOF.
+func (p *streamPair) sessionDead() bool {
+	return p.dead != nil && p.dead()
+}
+
+// mapErr — ошибка потока на языке порта: при отказавшей сессии —
+// ErrConnectionClosed вместе с ErrSessionFailed (и никогда io.EOF).
+func (p *streamPair) mapErr(err error) error {
+	if err == nil || !p.sessionDead() {
+		return err
+	}
+	// Обе ошибки порта сразу: для ports.Stream это смерть соединения
+	// (ADR-144), для ports.P2P — отказ сессии (ErrSessionFailed). Это одно
+	// событие, и errors.Is истинно для каждого из двух контрактов.
+	if err == io.EOF {
+		return fmt.Errorf("%w: %w: pion: peer lost", ports.ErrConnectionClosed, ports.ErrSessionFailed)
+	}
+	return fmt.Errorf("%w: %w: %w", ports.ErrConnectionClosed, ports.ErrSessionFailed, err)
+}
+
+func (p *streamPair) isStopped() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.stopped
+}
+
+func (p *streamPair) read(b []byte) (int, error) {
+	// Отказ проверяется ДО readMu: после StopReceiving мьютекс держит фоновое
+	// дочитывание до конца потока, и Read вызывающего ждал бы его, вместо
+	// того чтобы сразу вернуть ErrStreamAborted (найдено прогоном набора
+	// контракта под -race).
+	if p.isStopped() {
+		return 0, errStopped
+	}
+	p.readMu.Lock()
+	defer p.readMu.Unlock()
+	if p.isStopped() {
+		return 0, errStopped
+	}
+	n, err := p.r.Read(b)
+	if err != nil && p.isStopped() {
+		return n, errStopped // разбужен дедлайном из StopReceiving
+	}
+	return n, p.mapErr(err)
+}
+
+// abort — локальное прерывание отправки и сброс исходящего направления:
+// пир видит io.EOF (удалённого сигнала прерывания у SCTP нет). Приём не
+// затрагивается — сброс исходящего направления остаётся half-close.
+func (p *streamPair) abort() error {
+	p.mu.Lock()
+	if p.aborted {
+		p.mu.Unlock()
+		return nil
+	}
+	p.aborted = true
+	p.mu.Unlock()
+	_ = p.s.Close()
+	return nil
+}
+
+// close — штатный конец данных (half-close по контракту SendStream). У SCTP
+// это сброс исходящего направления потока; приём продолжает работать до
+// конца данных с той стороны. После abort — пустая операция.
+func (p *streamPair) close() error {
+	p.mu.Lock()
+	aborted := p.aborted
+	p.mu.Unlock()
+	if aborted {
+		return nil
+	}
+	return p.mapErr(p.s.Close())
+}
+
+// stopReceiving будит идущий Read дедлайном и дочитывает остаток в фоне до
+// конца потока или сессии. Пиру отказ не сообщается — у SCTP нет «прекрати
+// слать» для одного потока, — но непрочитанное не копится в ассоциации и не
+// занимает окно приёма, общее для всех её потоков.
+func (p *streamPair) stopReceiving() error {
+	p.mu.Lock()
+	if p.stopped {
+		p.mu.Unlock()
+		return nil
+	}
+	p.stopped = true
+	p.mu.Unlock()
+	_ = p.s.SetReadDeadline(time.Now())
+	go func() {
+		p.readMu.Lock() // идущий Read вызывающего уже вернулся
+		defer p.readMu.Unlock()
+		_ = p.s.SetReadDeadline(time.Time{})
+		buf := make([]byte, 64<<10)
+		for {
+			if _, err := p.r.Read(buf); err != nil {
+				return
+			}
+		}
+	}()
+	return nil
+}
+
+func (p *streamPair) write(b []byte) (int, error) {
+	p.mu.Lock()
+	aborted := p.aborted
+	p.mu.Unlock()
+	if aborted {
+		return 0, errAborted
+	}
+	n, err := p.writeRaw(b)
+	if err != nil {
+		p.mu.Lock()
+		aborted = p.aborted
+		p.mu.Unlock()
+		if aborted {
+			return n, errAborted // Abort пришёл посреди записи, кусками по MaxMessageSize
+		}
+	}
+	return n, p.mapErr(err)
+}
+
+// writeRaw — вторая половина приведения SCTP к байтовому потоку, симметричная
 // sctpReader.
 //
 // io.Writer предела длины не имеет: байтовый поток обязан принять любой срез.
@@ -126,10 +256,9 @@ func newStreamPair(s *sctp.Stream, maxMessage uint32, lost func() bool) streamPa
 // Дробление безопасно ровно потому, что приём собран в байтовый поток:
 // границы SCTP-сообщений на той стороне уже ничего не значат. До правки
 // sctpReader это дробление молча резало бы сообщения на части.
-func (p streamPair) write(b []byte) (int, error) {
+func (p *streamPair) writeRaw(b []byte) (int, error) {
 	if p.max == 0 || len(b) <= int(p.max) {
-		n, err := p.s.Write(b)
-		return n, lostErr(p.lost, err)
+		return p.s.Write(b)
 	}
 	written := 0
 	for written < len(b) {
@@ -140,34 +269,34 @@ func (p streamPair) write(b []byte) (int, error) {
 		n, err := p.s.Write(b[written:end])
 		written += n
 		if err != nil {
-			return written, lostErr(p.lost, err)
+			return written, err
 		}
 	}
 	return written, nil
 }
 
 // stream — двунаправленный поток.
-type stream struct{ p streamPair }
+type stream struct{ p *streamPair }
 
-func (s *stream) Read(b []byte) (int, error)  { return s.p.r.Read(b) }
+func (s *stream) Read(b []byte) (int, error)  { return s.p.read(b) }
 func (s *stream) Write(b []byte) (int, error) { return s.p.write(b) }
-
-// Close завершает отправку (half-close по контракту SendStream). У SCTP это
-// выражается сбросом исходящего направления потока; приём продолжает работать
-// до конца данных с той стороны.
-func (s *stream) Close() error { return s.p.s.Close() }
+func (s *stream) Close() error                { return s.p.close() }
+func (s *stream) Abort() error                { return s.p.abort() }
+func (s *stream) StopReceiving() error        { return s.p.stopReceiving() }
 
 // sendStream — пишущая половина однонаправленного потока.
-type sendStream struct{ p streamPair }
+type sendStream struct{ p *streamPair }
 
 func (s *sendStream) Write(b []byte) (int, error) { return s.p.write(b) }
-func (s *sendStream) Close() error                { return s.p.s.Close() }
+func (s *sendStream) Close() error                { return s.p.close() }
+func (s *sendStream) Abort() error                { return s.p.abort() }
 
 // recvStream — читающая половина. Метода записи нет по типу: нарушение
 // направления не выражается в API вовсе, а не проверяется в рантайме.
-type recvStream struct{ p streamPair }
+type recvStream struct{ p *streamPair }
 
-func (s *recvStream) Read(b []byte) (int, error) { return s.p.r.Read(b) }
+func (s *recvStream) Read(b []byte) (int, error) { return s.p.read(b) }
+func (s *recvStream) StopReceiving() error       { return s.p.stopReceiving() }
 
 // writeDirection пишет признак направления первым байтом, до прикладных
 // данных.

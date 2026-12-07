@@ -74,6 +74,15 @@ func ResourceFor(action int32) (string, error) {
 		// P2P ENGRAM (ADR-116 §4): ключи устройств, Chat Roulette,
 		// signalling, TURN.
 		return "P2PResource", nil
+	case action >= 1100 && action <= 1199:
+		// Серверный индекс тегов (ADR-151): разговор и публичная проекция.
+		return "HashtagResource", nil
+	case action >= 1200 && action <= 1299:
+		// Устройства аккаунта Photon Server (ADR-136 п. 10).
+		return "DeviceResource", nil
+	case action >= 1300 && action <= 1399:
+		// MLS через Photon Server (ADR-146): KeyPackage, Commit, конверты.
+		return "E2EEResource", nil
 	}
 
 	// Достижимо только если в enum Action появится код вне известных

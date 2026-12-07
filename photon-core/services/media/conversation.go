@@ -30,6 +30,7 @@ func (r *Rejection) Unwrap() error { return ErrRejected }
 // ConvUploadRequest — 703. SHA256 и Size вычисляет вызывающий по самому
 // файлу ДО передачи: проверка целостности двусторонняя, как у 700.
 type ConvUploadRequest struct {
+	PublicOnly     bool
 	ConversationID string
 	UploadKey      string
 	Kind           string
@@ -57,6 +58,7 @@ func (r ConvUploadRequest) validate() error {
 }
 
 type convUploadPayload struct {
+	PublicOnly     bool   `json:"public_only,omitempty"`
 	ConversationID string `json:"conversation_id"`
 	UploadKey      string `json:"upload_key"`
 	Kind           string `json:"kind"`
@@ -82,7 +84,7 @@ func (c *Client) ConvUpload(ctx context.Context, req ConvUploadRequest, body io.
 		return nil, err
 	}
 	payload, err := json.Marshal(convUploadPayload{
-		ConversationID: req.ConversationID, UploadKey: req.UploadKey, Kind: req.Kind,
+		ConversationID: req.ConversationID, UploadKey: req.UploadKey, Kind: req.Kind, PublicOnly: req.PublicOnly,
 		Name: req.Name, SHA256: req.SHA256, BodyLength: req.Size,
 	})
 	if err != nil {
@@ -124,8 +126,22 @@ func (c *Client) uploadStream(ctx context.Context, action int32, payload []byte,
 // из кадра ответа с совпавшим SHA-256; иначе ошибка, даже если часть байтов
 // уже записана в sink (вызывающий её отбрасывает).
 func (c *Client) ConvDownload(ctx context.Context, mediaID string, sink io.Writer) (*ConvMedia, error) {
+	return c.convDownload(ctx, downloadRequest{MediaID: mediaID}, sink)
+}
+
+// PublicConvDownload requests only ordinary posts and conversation avatars.
+func (c *Client) PublicConvDownload(ctx context.Context, mediaID string, sink io.Writer) (*ConvMedia, error) {
+	return c.convDownload(ctx, downloadRequest{MediaID: mediaID, PublicOnly: true}, sink)
+}
+
+type downloadRequest struct {
+	MediaID    string `json:"media_id"`
+	PublicOnly bool   `json:"public_only,omitempty"`
+}
+
+func (c *Client) convDownload(ctx context.Context, req downloadRequest, sink io.Writer) (*ConvMedia, error) {
 	var info ConvMedia
-	err := c.downloadStream(ctx, int32(photonpb.Action_ACTION_CONV_MEDIA_DOWNLOAD), mediaID, sink,
+	err := c.downloadStream(ctx, int32(photonpb.Action_ACTION_CONV_MEDIA_DOWNLOAD), req, sink,
 		func(data []byte) (string, string, int64, error) {
 			if err := json.Unmarshal(data, &info); err != nil {
 				return "", "", 0, err
@@ -141,17 +157,15 @@ func (c *Client) ConvDownload(ctx context.Context, mediaID string, sink io.Write
 // downloadStream — общий путь потоковой выдачи 704/707: тело в sink; parse
 // разбирает данные кадра ответа и отдаёт media_id, sha256 и size. Успех —
 // только полное тело объявленной длины с совпавшим SHA-256.
-func (c *Client) downloadStream(ctx context.Context, action int32, mediaID string, sink io.Writer,
+func (c *Client) downloadStream(ctx context.Context, action int32, req downloadRequest, sink io.Writer,
 	parse func(data []byte) (id, sum string, size int64, err error)) error {
-	if mediaID == "" {
+	if req.MediaID == "" {
 		return fmt.Errorf("%w: media_id is required", ErrInvalidRequest)
 	}
 	if sink == nil {
 		return fmt.Errorf("%w: sink is required", ErrInvalidRequest)
 	}
-	payload, err := json.Marshal(struct {
-		MediaID string `json:"media_id"`
-	}{mediaID})
+	payload, err := json.Marshal(req)
 	if err != nil {
 		return fmt.Errorf("media: marshal payload: %w", err)
 	}
@@ -168,8 +182,8 @@ func (c *Client) downloadStream(ctx context.Context, action int32, mediaID strin
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrMalformedResponse, err)
 	}
-	if id != mediaID {
-		return fmt.Errorf("%w: запрошен %s, отвечено про %s", ErrMalformedResponse, mediaID, id)
+	if id != req.MediaID {
+		return fmt.Errorf("%w: запрошен %s, отвечено про %s", ErrMalformedResponse, req.MediaID, id)
 	}
 	if !sha256Hex.MatchString(sum) {
 		return fmt.Errorf("%w: sha256 отсутствует или неверного формата", ErrMalformedResponse)
@@ -181,4 +195,37 @@ func (c *Client) downloadStream(ctx context.Context, action int32, mediaID strin
 		return fmt.Errorf("%w: принят %s при объявленном %s", ErrIntegrity, got, sum)
 	}
 	return nil
+}
+
+// UploadPrepared uploads only verified durable ciphertext. Caller must journal
+// the returned ref in its PendingSend before publishing; retry after pending
+// creation uses that record, never another upload result.
+func (c *Client) UploadPrepared(ctx context.Context, p *Preparation, conv, sourceID string) (ApplicationRepresentation, error) {
+	r, err := p.Lookup(ctx, sourceID)
+	if err != nil {
+		return ApplicationRepresentation{}, err
+	}
+	f, err := p.OpenCiphertext(ctx, sourceID)
+	if err != nil {
+		return ApplicationRepresentation{}, err
+	}
+	defer f.Close()
+	ref, err := c.ConvUpload(ctx, ConvUploadRequest{ConversationID: conv, UploadKey: r.Request.SourceRevision, Kind: "file", Name: "encrypted", SHA256: hex.EncodeToString(r.Descriptor.CipherHash), Size: int64(r.Descriptor.CipherSize)}, progressReader{ctx: ctx, r: f})
+	if err != nil {
+		return ApplicationRepresentation{}, err
+	}
+	return ApplicationRepresentation{Role: "original", MediaID: ref.MediaID, Profile: r.Profile, Descriptor: r.Descriptor}, nil
+}
+
+type progressReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r progressReader) Read(b []byte) (int, error) {
+	n, err := r.r.Read(b)
+	if n > 0 {
+		ReportTransferProgress(r.ctx, uint64(n))
+	}
+	return n, err
 }

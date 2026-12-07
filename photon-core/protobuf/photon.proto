@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package photon;
 
-option go_package = "github.com/wiloris/photon/photon-core/protobuf";
+option go_package = "github.com/wiloris/photon-core/protobuf";
 option java_package = "dev.yoursdk.photon";
 option java_outer_classname = "PhotonProto";
 option java_multiple_files = true;
@@ -74,7 +74,14 @@ enum Resource {
   // (очередь, пара), signalling offer/answer и краткоживущий TURN. Сотня
   // 1000-1099, строка ресурса "P2PResource".
   RESOURCE_P2P = 9;
-  // 9-99 reserved for future resources
+  // RESOURCE_DEVICE — устройства аккаунта Photon Server (ADR-136 п. 10): сотня 1200-1299, строка ресурса
+  // "DeviceResource". Номера 10 и 1200-1299 — поправка при переносе в публичный Photon: 9 и 1000-1099
+  // заняты P2PResource выпущенного контракта.
+  RESOURCE_DEVICE = 10;
+  // RESOURCE_COMMUNITY — PEACE Social Page Groups (community pages, distinct from messenger conversations):
+  // action range 1400-1499, resource string "CommunityResource".
+  RESOURCE_COMMUNITY = 11;
+  // 12-99 reserved for future resources
 }
 
 // Action — явные именованные action-коды. Номера здесь совпадают с
@@ -165,6 +172,22 @@ enum Action {
   ACTION_PROFILE_GALLERY_ADD    = 229;
   ACTION_PROFILE_GALLERY_LIST   = 230;
   ACTION_PROFILE_GALLERY_DELETE = 231;
+  ACTION_PATCH_PHOTON_PROFILE   = 233;
+  ACTION_REFRESH_GOOGLE_PROFILE = 234;
+  ACTION_FIND_BY_USERNAME       = 235;
+  ACTION_CHECK_USERNAME         = 236;
+  ACTION_SET_USERNAME           = 237;
+  ACTION_RESOLVE_USERNAME       = 238;
+  ACTION_FOLLOW                = 239;
+  ACTION_UNFOLLOW              = 240;
+  ACTION_FOLLOW_ACCEPT         = 241;
+  ACTION_FOLLOW_REJECT         = 242;
+  ACTION_FOLLOW_CANCEL         = 243;
+  ACTION_FOLLOWER_REMOVE       = 244;
+  ACTION_FOLLOW_LIST           = 245;
+  // 246 reserved (verified unknown by follow_contract_test.go).
+  // Account self-deletion: JSON payload over UserResource (authorizes caller == self).
+  ACTION_ACCOUNT_DELETE        = 247;
 
   // ── ChannelResource (300-314) ───────────────────────────────────
   ACTION_LIST_CHANNELS                = 300;
@@ -225,6 +248,17 @@ enum Action {
   // область прав — владелец профиля и его настройка видимости (contract §13).
   ACTION_PROFILE_MEDIA_UPLOAD   = 706;
   ACTION_PROFILE_MEDIA_DOWNLOAD = 707;
+
+  // Возобновляемая передача ciphertext вложений разговоров (ADR-152, R-1; контракт —
+  // docs/media-resumable.md §5, §13.2). Payload'ы — JSON и в oneof не добавляются (как 1314–1318).
+  // 711 — потоковое, тело в запросе; 715 — потоковое, тело в ответе; остальные — обычные действия.
+  // 708–709 не назначены.
+  ACTION_MEDIA_TRANSFER_BEGIN    = 710;
+  ACTION_MEDIA_TRANSFER_PUT_PART = 711;
+  ACTION_MEDIA_TRANSFER_STATUS   = 712;
+  ACTION_MEDIA_TRANSFER_COMMIT   = 713;
+  ACTION_MEDIA_TRANSFER_ABORT    = 714;
+  ACTION_MEDIA_GET_RANGE         = 715;
 
   // ── LocalFeed (800-899) ─────────────────────────────────────────
   // ЛОКАЛЬНЫЕ действия: исполняются хранилищем самого инстанса и на
@@ -310,6 +344,18 @@ enum Action {
   // (ADR-064 §2). Контракт — photon-core/docs/local-actions.md.
   ACTION_LOCAL_DIAG_SNAPSHOT = 819;
   ACTION_LOCAL_DIAG_EVENTS   = 820;
+  // ADR-151: Photon Hashtags — приватный индекс тегов на устройстве (PHOTON_HASHTAGS_ARCHITECTURE.md §5.1).
+  // Сеть не используется; 822–825 требуют E2EE (проекция расшифрованных сообщений), 821 — нет.
+  ACTION_LOCAL_HASHTAGS_EXTRACT = 821;
+  ACTION_LOCAL_HASHTAGS_INDEX   = 822;
+  ACTION_LOCAL_HASHTAGS_SEARCH  = 823;
+  ACTION_LOCAL_HASHTAGS_SUGGEST = 824;
+  ACTION_LOCAL_HASHTAGS_STATS   = 825;
+  // PEACE Social Page Groups local file streaming via 1440/1441.
+  ACTION_LOCAL_COMMUNITY_MEDIA_UPLOAD_FILE   = 826;
+  ACTION_LOCAL_COMMUNITY_MEDIA_DOWNLOAD_FILE = 827;
+  // Default network changed on the host. This only interrupts transport state.
+  ACTION_LOCAL_NETWORK_CHANGED = 828;
 
   // P2P-исполнитель Core для хоста ENGRAM (ADR-116 §3): согласование,
   // обмен и закрытие поверх ports.P2P/adapters/pion и p2pmsg. Локальные —
@@ -329,6 +375,56 @@ enum Action {
   ACTION_P2P_STREAM_OPEN  = 866;
   ACTION_P2P_STREAM_SEND  = 867;
   ACTION_P2P_STREAM_CLOSE = 868;
+
+  // ADR-150: local managed sources. No network upload or raw Descriptor response.
+  ACTION_LOCAL_MEDIA_SOURCE_CREATE = 870;
+  ACTION_LOCAL_MEDIA_SOURCE_COMMIT = 871;
+  ACTION_LOCAL_MEDIA_SOURCE_STATUS = 872;
+  ACTION_LOCAL_MEDIA_SOURCE_CANCEL = 873;
+  ACTION_LOCAL_MEDIA_SEND = 874;
+  ACTION_LOCAL_MEDIA_CANCEL_PUBLICATION = 875;
+  ACTION_LOCAL_MEDIA_TASK_START = 876;
+  ACTION_LOCAL_MEDIA_TASK_PAUSE = 877;
+  ACTION_LOCAL_MEDIA_TASK_RESUME = 878;
+  ACTION_LOCAL_MEDIA_TASK_CANCEL = 879;
+  ACTION_LOCAL_MEDIA_TASK_RETRY = 880;
+  ACTION_LOCAL_MEDIA_TASK_GET = 881;
+  ACTION_LOCAL_MEDIA_TASK_LIST = 882;
+  ACTION_LOCAL_MEDIA_TASKS_RUN = 883;
+  // Verified ciphertext cache; no plaintext or descriptors cross this API.
+  ACTION_LOCAL_MEDIA_CACHE_FETCH = 884;
+  ACTION_LOCAL_MEDIA_CACHE_STATUS = 885;
+  ACTION_LOCAL_MEDIA_CACHE_PIN = 886;
+  ACTION_LOCAL_MEDIA_CACHE_EVICT = 887;
+  ACTION_LOCAL_MEDIA_DOWNLOAD_START = 888;
+  ACTION_LOCAL_MEDIA_GALLERY_PAGE = 889;
+  ACTION_LOCAL_MEDIA_VIEW_OPEN = 890;
+  ACTION_LOCAL_MEDIA_VIEW_CLOSE = 891;
+
+  // ADR-136 п. 10: регистрация ключа устройства в Photon Server (режим enroll, docs/device-auth.md §3).
+  // Локальное: Core сам открывает соединение enroll по лестнице и возвращает data ответа сервера.
+  // Номера 830–832 — поправка при переносе в публичный Photon: 817–819 выпущенного контракта заняты.
+  ACTION_LOCAL_DEVICE_ENROLL           = 830;
+  // ADR-138: одноразовый challenge OIDC перед регистрацией и восстановлением (режим enroll_challenge);
+  // nonce ответа клиент передаёт IdP, challenge — в 830.
+  ACTION_LOCAL_DEVICE_ENROLL_CHALLENGE = 831;
+  // Поправка к ADR-138 (ADR-139): состояние регистрации ключа инстанса (режим enroll_status) — без IdP.
+  ACTION_LOCAL_DEVICE_ENROLL_STATUS    = 832;
+  // E2EE PEACE (ADR-148): клиент E2EE Core, исполняется диспетчером.
+  ACTION_LOCAL_E2EE_STATUS         = 840;
+  ACTION_LOCAL_E2EE_SETUP          = 841;
+  ACTION_LOCAL_E2EE_APPROVE_DEVICE = 842;
+  ACTION_LOCAL_E2EE_REVOKE_DEVICE  = 843;
+  ACTION_LOCAL_E2EE_RECOVER        = 844;
+  ACTION_LOCAL_E2EE_SAFETY_CODE    = 845;
+  ACTION_LOCAL_E2EE_VERIFY         = 846;
+  ACTION_LOCAL_E2EE_OPEN           = 847;
+  ACTION_LOCAL_E2EE_SEND           = 848;
+  ACTION_LOCAL_E2EE_SYNC           = 849;
+  ACTION_LOCAL_E2EE_MESSAGES       = 850;
+  ACTION_LOCAL_E2EE_ACCEPT_CHANGE  = 851;
+  ACTION_LOCAL_CHANNEL_ATTEST_CREATE = 852;
+  ACTION_LOCAL_CHANNEL_ATTEST_VERIFY = 853;
 
   // ── ConversationResource (900-999), ADR-099 §2.2 ──────────────────────────
   // Групповые разговоры ENGRAM (ADR-098). 905-909, 919, 922-929 и
@@ -381,6 +477,9 @@ enum Action {
   // ADR-125: публикации канала — статистика (просмотры, комментарии) и закрепление.
   ACTION_CONVERSATION_POST_STATS     = 942;
   ACTION_CONVERSATION_POST_PIN       = 943;
+  ACTION_CHANNEL_ATTESTATION_PUT = 944;
+  ACTION_CHANNEL_ATTESTATION_GET = 945;
+  ACTION_CONVERSATION_OPERATION_STATUS = 946;
 
   // ── P2PResource (1000-1099), ADR-116 §4 ───────────────────────────────────
   // Ключ устройства в записи аккаунта, matchmaking Chat Roulette,
@@ -405,6 +504,114 @@ enum Action {
   ACTION_CALL_SIGNAL_SEND    = 1014;
   ACTION_CALL_SIGNAL_RECV    = 1015;
   ACTION_CALL_HANGUP         = 1016;
+
+  // ── HashtagResource (1100-1199), ADR-151 ──────────────────────────────────
+  // Серверный индекс тегов открытого контента (PHOTON_HASHTAGS_ARCHITECTURE.md §5.2, §7): 1100/1101 — в
+  // разговоре, с правами участника; 1102–1105 — публичная проекция (public + history full + active).
+  // Теги E2EE-разговоров сервер не видит и не индексирует. Payload'ы — JSON, в oneof не добавляются.
+  ACTION_HASHTAG_CONVERSATION_SEARCH  = 1100;
+  ACTION_HASHTAG_CONVERSATION_SUGGEST = 1101;
+  ACTION_HASHTAG_PUBLIC_SEARCH        = 1102;
+  ACTION_HASHTAG_PUBLIC_SUGGEST       = 1103;
+  ACTION_HASHTAG_PUBLIC_STATS         = 1104;
+  ACTION_HASHTAG_PUBLIC_TRENDING      = 1105;
+
+  // Social publications: JSON requests over the existing ConversationResource.
+  ACTION_SOCIAL_CREATE = 960;
+  ACTION_SOCIAL_EDIT = 961;
+  ACTION_SOCIAL_DELETE = 962;
+  ACTION_SOCIAL_GET = 963;
+  ACTION_SOCIAL_HISTORY = 964;
+  ACTION_SOCIAL_FEED = 965;
+  ACTION_SOCIAL_COMMENT_LIST = 966;
+  ACTION_SOCIAL_COMMENT_CREATE = 967;
+  ACTION_SOCIAL_COMMENT_EDIT = 968;
+  ACTION_SOCIAL_COMMENT_DELETE = 969;
+  ACTION_SOCIAL_COMMENT_LIKE = 970;
+  // Explicit publication feedback actions: JSON requests over ConversationResource.
+  ACTION_SOCIAL_POST_LIKE = 971;
+  ACTION_SOCIAL_POST_BOOKMARK = 972;
+  ACTION_SOCIAL_POST_HIDE = 973;
+  ACTION_SOCIAL_POST_REPORT = 974;
+  // Bounded implicit behavioral interest signals (Stage 4.3): JSON over ConversationResource.
+  // Platform-independent (Android/iOS/Desktop); strictly rejects impression/seen/dwell/fast_close.
+  ACTION_SOCIAL_POST_BEHAVIOR = 975;
+
+  // ── DeviceResource (1200-1299), ADR-136 п. 10 ─────────────────────────────
+  // Управление устройствами аккаунта Photon Server (docs/device-auth.md §4). Payload'ы — JSON по
+  // спецификации, в oneof не добавляются (как у ConversationResource). Сотня 1200 — поправка при
+  // переносе в публичный Photon: 1000-1099 выпущенного контракта заняты P2PResource.
+  ACTION_DEVICE_LIST    = 1200;
+  ACTION_DEVICE_APPROVE = 1201;
+  ACTION_DEVICE_REJECT  = 1202;
+  ACTION_DEVICE_REVOKE  = 1203;
+  ACTION_DEVICE_LOGIN_METHOD = 1204;
+
+  // ── E2EEResource (1300-1399), ADR-146 ─────────────────────────────────────
+  // MLS (RFC 9420) через Photon Server как службу доставки: KeyPackage, группа разговора, Commit в порядке
+  // группы (победителя эпохи выбирают клиенты), Welcome к своей принятой операции, прикладные конверты,
+  // судьба операции. Payload'ы — JSON (байты MLS — base64), в oneof не добавляются. Входящие конверты —
+  // синхронизацией 931 (поле mls записи).
+  ACTION_MLS_KEY_PACKAGE_PUBLISH = 1300;
+  ACTION_MLS_KEY_PACKAGE_CLAIM   = 1301;
+  ACTION_MLS_GROUP_INIT          = 1302;
+  ACTION_MLS_COMMIT              = 1303;
+  ACTION_MLS_SEND                = 1304;
+  ACTION_MLS_WELCOME             = 1305;
+  ACTION_MLS_OP_STATUS           = 1306;
+  ACTION_MLS_WELCOME_PUT         = 1307;
+  // ADR-147: журнал устройств аккаунта и согласованность групп.
+  ACTION_MLS_DIR_RELAY           = 1308;
+  ACTION_MLS_CHECKPOINT          = 1309;
+  ACTION_DEVLOG_APPEND           = 1310;
+  ACTION_DEVLOG_GET              = 1311;
+  // ADR-149 §3: журнал прозрачности ключей — подписанная голова и листья.
+  ACTION_KT_HEAD                 = 1312;
+  ACTION_KT_LEAVES               = 1313;
+  ACTION_MLS_SEND_APPLICATION    = 1314;
+  ACTION_MEDIA_PUBLICATION_PREPARE = 1315;
+  ACTION_MEDIA_PUBLICATION_STATUS = 1316;
+  ACTION_MEDIA_PUBLICATION_CANCEL = 1317;
+  ACTION_MEDIA_PUBLICATION_CAPABILITIES = 1318;
+
+  // ── CommunityResource (1400-1499) ─────────────────────────────────────────
+  // PEACE Social Page Groups: independent social communities (public/closed pages,
+  // publications on behalf of community, threaded comments, reactions, moderation,
+  // invites, audit log, and stream media via shared blob.Store). Payloads are JSON
+  // framed over Photon QUIC/TCP transport; canonical schemas are declared below.
+  ACTION_COMMUNITY_CREATE          = 1400;
+  ACTION_COMMUNITY_GET             = 1401;
+  ACTION_COMMUNITY_UPDATE          = 1402;
+  ACTION_COMMUNITY_DELETE          = 1403;
+  ACTION_COMMUNITY_LIST            = 1404;
+  ACTION_COMMUNITY_TRANSFER_OWNER  = 1405;
+  ACTION_COMMUNITY_ARCHIVE         = 1406;
+
+  ACTION_COMMUNITY_SUBSCRIBE       = 1410;
+  ACTION_COMMUNITY_UNSUBSCRIBE     = 1411;
+  ACTION_COMMUNITY_MEMBERS_LIST    = 1412;
+  ACTION_COMMUNITY_REQUESTS_LIST   = 1413;
+  ACTION_COMMUNITY_REQUEST_DECIDE  = 1414;
+  ACTION_COMMUNITY_ROLE_SET        = 1415;
+  ACTION_COMMUNITY_MEMBER_REMOVE   = 1416;
+  ACTION_COMMUNITY_BAN_SET         = 1417;
+  ACTION_COMMUNITY_BANS_LIST       = 1418;
+  ACTION_COMMUNITY_MEMBER_RESTRICT = 1419;
+  ACTION_COMMUNITY_INVITE_CREATE   = 1420;
+  ACTION_COMMUNITY_INVITE_REVOKE   = 1421;
+  ACTION_COMMUNITY_INVITE_LIST     = 1422;
+  ACTION_COMMUNITY_INVITE_ACCEPT   = 1423;
+
+  ACTION_COMMUNITY_POST_PIN        = 1430;
+  ACTION_COMMUNITY_REPORTS_LIST    = 1431;
+  ACTION_COMMUNITY_REPORT_RESOLVE  = 1432;
+  ACTION_COMMUNITY_AUDIT_LIST      = 1433;
+  ACTION_COMMUNITY_POST_REACT      = 1434;
+  ACTION_COMMUNITY_POSTS_LIST      = 1435;
+
+  // Streaming binary media actions (same framed stream protocol as 706/707).
+  ACTION_COMMUNITY_MEDIA_UPLOAD    = 1440;
+  ACTION_COMMUNITY_MEDIA_DOWNLOAD  = 1441;
 }
 
 enum EventType {
@@ -487,6 +694,13 @@ message PhotonRequest {
     SetMyDisplayNamePayload set_my_display_name = 216;
     SendDirectMessageV2Payload  send_direct_message_v2  = 217;
     ListDirectMessagesV2Payload list_direct_messages_v2 = 218;
+    FollowTargetPayload follow = 239;
+    FollowTargetPayload unfollow = 240;
+    FollowTargetPayload follow_accept = 241;
+    FollowTargetPayload follow_reject = 242;
+    FollowTargetPayload follow_cancel = 243;
+    FollowTargetPayload follower_remove = 244;
+    FollowListPayload follow_list = 245;
 
     // ── PostResource (100-114) ────────────────────────── field numbers 100-114
     CreatePostPayload   create_post      = 100;
@@ -574,6 +788,13 @@ message PhotonResponse {
     PhotonProfile  my_display_name   = 216;
     SentDirectMessageV2      sent_direct_message_v2 = 217;
     DirectMessagesV2Response direct_messages_v2     = 218;
+    FollowChangeResponse followed = 239;
+    FollowChangeResponse unfollowed = 240;
+    FollowChangeResponse follow_accepted = 241;
+    FollowChangeResponse follow_rejected = 242;
+    FollowChangeResponse follow_cancelled = 243;
+    FollowChangeResponse follower_removed = 244;
+    FollowListResponse follow_list = 245;
 
     // ── PostResource responses ────────────────────────── field numbers 100-114
     Post                post          = 100;
@@ -800,6 +1021,38 @@ message SetMyDisplayNamePayload {
 // ADR-084: limit 1..200, по умолчанию 60.
 message ListDirectConversationsPayload {
   int32 limit = 1;
+}
+
+// Follow actions use the JSON wire envelope, without protobuf JSON conversion.
+// photon_id is the other participant. For accept/reject/remove it is the follower.
+message FollowTargetPayload {
+  string photon_id = 1;
+}
+
+message FollowListPayload {
+  // Omitted or null selects the caller. A different ID selects that visible profile.
+  optional string photon_id = 1;
+}
+
+message FollowChangeResponse {
+  // pending, accepted, rejected, cancelled or none, depending on the action.
+  string state = 1;
+}
+
+message FollowListEntry {
+  string photon_id = 1;
+  string state = 2;
+  // Unix milliseconds. The server sends JSON numbers.
+  int64 created_at = 3;
+  int64 updated_at = 4;
+}
+
+message FollowListResponse {
+  // The wire returns arrays, including [] for empty lists. Pending requests are owner-only.
+  repeated FollowListEntry followers = 1;
+  repeated FollowListEntry following = 2;
+  repeated FollowListEntry incoming_requests = 3;
+  repeated FollowListEntry outgoing_requests = 4;
 }
 
 // ── UserResource responses ────────────────────────────────────────────────────
@@ -1254,4 +1507,113 @@ message PublishWallPostPayload {
 message WallFile {
   string name  = 1;
   bytes  bytes = 2;
+}
+
+// ── CommunityResource schemas (1400-1441) ─────────────────────────────────────
+
+message CommunitySummary {
+  string          community_id       = 1;
+  string          slug               = 2;
+  string          name               = 3;
+  string          description        = 4;
+  string          category           = 5;
+  repeated string tags               = 6;
+  string          visibility         = 7; // "public" | "closed"
+  string          wall_mode          = 8; // "closed" | "open"
+  string          comments_mode      = 9; // "open" | "members" | "disabled"
+  string          avatar_media_id    = 10;
+  string          cover_media_id     = 11;
+  repeated string rules              = 12;
+  string          owner_id           = 13;
+  string          state              = 14; // "active" | "archived" | "deleted"
+  uint64          member_count       = 15;
+  uint64          post_count         = 16;
+  uint64          pending_requests   = 17;
+  uint64          version            = 18;
+  int64           created_at         = 19;
+  int64           updated_at         = 20;
+  string          seed_namespace     = 21;
+}
+
+message CommunityCreatePayload {
+  string          request_id         = 1;
+  string          name               = 2;
+  string          slug               = 3;
+  string          description        = 4;
+  string          category           = 5;
+  repeated string tags               = 6;
+  string          visibility         = 7; // "public" | "closed"
+  string          wall_mode          = 8; // "closed" | "open"
+  string          comments_mode      = 9; // "open" | "members" | "disabled"
+  repeated string rules              = 10;
+  string          avatar_media_id    = 11;
+  string          cover_media_id     = 12;
+  string          seed_namespace     = 13;
+}
+
+message CommunityGetPayload {
+  string community_id = 1;
+  string slug         = 2;
+}
+
+message CommunityUpdatePayload {
+  string          community_id       = 1;
+  uint64          expected_version   = 2;
+  string          name               = 3;
+  string          slug               = 4;
+  string          description        = 5;
+  string          category           = 6;
+  repeated string tags               = 7;
+  string          visibility         = 8;
+  string          wall_mode          = 9;
+  string          comments_mode      = 10;
+  repeated string rules              = 11;
+  string          avatar_media_id    = 12;
+  string          cover_media_id     = 13;
+}
+
+message CommunityListPayload {
+  string scope          = 1; // "mine" | "managed" | "discover" | "popular" | "all"
+  string query          = 2;
+  string category       = 3;
+  string tag            = 4;
+  string seed_namespace = 5;
+  string cursor         = 6;
+  int32  limit          = 7;
+}
+
+message CommunityMemberPayload {
+  string community_id = 1;
+  string target_id    = 2;
+  string role         = 3; // "admin" | "moderator" | "member"
+  string reason       = 4;
+  bool   banned       = 5;
+  bool   can_comment  = 6;
+  bool   can_post     = 7;
+}
+
+message CommunityPostPinPayload {
+  string community_id = 1;
+  string post_id      = 2;
+  bool   pinned       = 3;
+}
+
+message CommunityPostReactPayload {
+  string community_id = 1;
+  string post_id      = 2;
+  string emoji        = 3;
+  bool   active       = 4;
+}
+
+message CommunityMediaUploadPayload {
+  string community_id = 1;
+  string upload_key   = 2;
+  string role         = 3; // "avatar" | "cover" | "photo" | "video" | "thumb" | "comment_image"
+  string mime         = 4;
+  string sha256       = 5;
+  int64  body_length  = 6;
+}
+
+message CommunityMediaDownloadPayload {
+  string media_id = 1;
 }

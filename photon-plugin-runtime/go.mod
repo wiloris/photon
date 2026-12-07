@@ -1,6 +1,6 @@
 module github.com/wiloris/photon/photon-plugin-runtime
 
-go 1.22.2
+go 1.26.10
 
 require (
 	github.com/wiloris/photon/photon-core v0.1.0
@@ -21,9 +21,9 @@ require (
 	github.com/pion/transport/v3 v3.0.7 // indirect
 	github.com/pion/turn/v3 v3.0.3 // indirect
 	github.com/wlynxg/anet v0.0.3 // indirect
-	golang.org/x/crypto v0.26.0 // indirect
-	golang.org/x/net v0.28.0 // indirect
-	golang.org/x/sys v0.23.0 // indirect
+	golang.org/x/crypto v0.53.0 // indirect
+	golang.org/x/net v0.55.0 // indirect
+	golang.org/x/sys v0.46.0 // indirect
 )
 
 replace github.com/wiloris/photon/photon-core => ../photon-core

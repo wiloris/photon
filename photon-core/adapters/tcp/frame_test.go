@@ -235,3 +235,42 @@ func FuzzDecodeFrame(f *testing.F) {
 		}
 	})
 }
+
+// ── PING (keep-alive, docs/transport-trust.md §3.1) ─────────────────
+
+func TestPingRoundTrip(t *testing.T) {
+	var buf bytes.Buffer
+	if err := encodeFrame(&buf, frame{typ: framePing}); err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	f, err := decodeFrame(&buf)
+	if err != nil || f.typ != framePing || f.streamID != 0 || f.payload != nil {
+		t.Fatalf("decode: %+v, %v", f, err)
+	}
+}
+
+func TestDecodeRejectsPingWithStreamID(t *testing.T) {
+	_, err := decodeFrame(bytes.NewReader(buildHeader(frameVersion, byte(framePing), 0, 0, 2, 0)))
+	if !errors.Is(err, errBadPing) || !isProtocolError(err) {
+		t.Fatalf("expected errBadPing, got %v", err)
+	}
+}
+
+// PING с length — отказ по заголовку, до чтения тела.
+func TestDecodeRejectsPingWithPayloadWithoutReading(t *testing.T) {
+	r := &countingReader{data: buildHeader(frameVersion, byte(framePing), 0, 0, 0, 0xFFFFFFFF)}
+	_, err := decodeFrame(r)
+	if !errors.Is(err, errBadPing) {
+		t.Fatalf("expected errBadPing, got %v", err)
+	}
+	if r.read != headerSize {
+		t.Fatalf("decoder read %d bytes, want %d", r.read, headerSize)
+	}
+}
+
+func TestDecodeRejectsPingWithFlags(t *testing.T) {
+	_, err := decodeFrame(bytes.NewReader(buildHeader(frameVersion, byte(framePing), flagUni, 0, 0, 0)))
+	if !errors.Is(err, errBadFlags) {
+		t.Fatalf("expected errBadFlags, got %v", err)
+	}
+}

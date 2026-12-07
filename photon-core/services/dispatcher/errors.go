@@ -3,8 +3,10 @@ package dispatcher
 import (
 	"context"
 	"errors"
-
 	"github.com/wiloris/photon/photon-core/services/diag"
+
+	"github.com/wiloris/photon/photon-core/servertrust"
+	"github.com/wiloris/photon/photon-core/services/autodial"
 	"github.com/wiloris/photon/photon-core/services/localfeed"
 	"github.com/wiloris/photon/photon-core/services/outbox"
 	"github.com/wiloris/photon/photon-core/services/session"
@@ -36,6 +38,16 @@ var (
 	// процессом, повреждение (ADR-064 п. 1.6). Отличается от негодной
 	// конфигурации: проверять вызывающему нечего, конфигурация верна.
 	ErrStorageUnavailable = errors.New("dispatcher: local storage is unavailable")
+
+	// ErrTrustWithTransport — bridge.tls.trust вместе с подставленным
+	// Config.Transport. Проверку ServerTrust ставит только фабрика
+	// (transport_factory.go), и тихо работать без неё нельзя
+	// (transport-trust.md §2.2). Только из New, не из вызова.
+	ErrTrustWithTransport = errors.New("dispatcher: bridge.tls.trust несовместим с подставленным Config.Transport")
+
+	// ErrNoDevice — у инстанса нет ключа устройства (bridge.device): регистрироваться нечем (830). Ошибка
+	// вызова, а не сети: исправляется конфигурацией инстанса.
+	ErrNoDevice = errors.New("dispatcher: у инстанса нет ключа устройства (bridge.device)")
 )
 
 // Class — класс исхода вызова, из которого граница ABI получает PhotonResult.
@@ -63,6 +75,9 @@ const (
 	ClassNotConnected
 	ClassPermissionDenied
 	ClassTimeout
+	// ClassUntrustedServer — отказ подлинности сервера (ADR-137 п. 3): цепочка, отзыв, недоверие, устаревшая
+	// свежесть, сужение доверия во время подключения. PHOTON_ERR_UNTRUSTED_SERVER.
+	ClassUntrustedServer
 )
 
 func (c Class) String() string {
@@ -79,6 +94,8 @@ func (c Class) String() string {
 		return "permission_denied"
 	case ClassTimeout:
 		return "timeout"
+	case ClassUntrustedServer:
+		return "untrusted_server"
 	case ClassInternal:
 		return "internal"
 	}
@@ -98,17 +115,6 @@ var classTable = []struct {
 	err   error
 	class Class
 }{
-	// Отвергается без сети.
-	{session.ErrUnknownAction, ClassInvalidAction},
-	{session.ErrNoResourceForAction, ClassInvalidAction},
-	// Локальный код в сессии (ADR-130 §2.8). Через SendAction недостижимо —
-	// диспетчер исполняет сотню 800–899 сам; строка нужна для полноты и на
-	// случай, если рубеж диспетчера однажды сломают: тогда клиент получит
-	// отказ кода, а не «internal error».
-	{session.ErrLocalAction, ClassInvalidAction},
-	{session.ErrInvalidPayload, ClassInvalidArgument},
-	{ErrNoEndpoint, ClassNotConnected},
-
 	// Диагностика (ADR-130 §2.7): курсор впереди журнала, лимит вне 1…512,
 	// ёмкость вне 64…8192 — ошибки вызывающего. 820 оборачивает их ещё и в
 	// ErrInvalidPayload; строки здесь — на случай, если sentinel дойдёт
@@ -116,6 +122,17 @@ var classTable = []struct {
 	{diag.ErrInvalidCursor, ClassInvalidArgument},
 	{diag.ErrInvalidLimit, ClassInvalidArgument},
 	{diag.ErrInvalidCapacity, ClassInvalidArgument},
+
+	// Отвергается без сети.
+	{session.ErrUnknownAction, ClassInvalidAction},
+	{session.ErrNoResourceForAction, ClassInvalidAction},
+	{session.ErrInvalidPayload, ClassInvalidArgument},
+	{ErrNoEndpoint, ClassNotConnected},
+	{ErrNoDevice, ClassInvalidArgument},
+	// Соединение без TLS exporter при входе устройства — дефект сборки транспорта, не ошибка вызывающего.
+	{session.ErrNoChannelBinding, ClassInternal},
+	// Отказ регистрации наружу ошибкой не выходит — 830 отдаёт его вердиктом ok:false (ADR-038).
+	{session.ErrEnrollRejected, ClassPermissionDenied},
 
 	// Инварианты локальной ленты (ADR-065 п. 8). Все семь — ошибки
 	// ВЫЗЫВАЮЩЕГО по тому же критерию, которым пользуется вся таблица: есть
@@ -154,7 +171,7 @@ var classTable = []struct {
 	{outbox.ErrUnknownOp, ClassInvalidArgument},
 	{outbox.ErrStateConflict, ClassInvalidArgument},
 
-	// Потоковая передача. Все четыре — ошибки АРГУМЕНТА или КАДРА, а не
+	// Потоковая передача. Все пять — ошибки АРГУМЕНТА или КАДРА, а не
 	// связи: повторять вызов с теми же параметрами бессмысленно, и класс
 	// обязан вести вызывающего не к ретраю, а к исправлению.
 	//
@@ -167,12 +184,16 @@ var classTable = []struct {
 	{session.ErrBodyLengthInvalid, ClassInvalidArgument},
 	{session.ErrBodyLengthRequired, ClassInvalidArgument},
 	{session.ErrBodyTruncated, ClassInvalidArgument},
+	// Тело больше предела приёмника (MaxStreamBody) — повтор даст то же самое.
+	{session.ErrBodyTooLarge, ClassInvalidArgument},
 
 	// Связи нет. ErrNotReady и ErrConnectionLost намеренно сходятся в один
 	// класс: оба ведут клиента к одному решению — повторить вызов, который и
 	// переподключится (D-3, §7.1).
 	{session.ErrNotReady, ClassNotConnected},
 	{session.ErrConnectionLost, ClassNotConnected},
+	// Сервер молчит на handshake: связи по протоколу нет, повтор переподключится по другому маршруту.
+	{session.ErrHandshakeStall, ClassNotConnected},
 
 	// Локального backend нет. Как и ErrNoEndpoint, это не ошибка аргументов:
 	// действие названо верно, исполнять его нечем.
@@ -181,6 +202,9 @@ var classTable = []struct {
 	// Хранилище есть в конфигурации, но недоступно. Повтор вызова не
 	// поможет, и это не вина параметров — INTERNAL.
 	{ErrStorageUnavailable, ClassInternal},
+
+	// Ошибка конфигурации New: на вызов не приходит, строка — для полноты таблицы.
+	{ErrTrustWithTransport, ClassInvalidArgument},
 
 	// Хендл уходит — повторять не на чем.
 	{ErrClosed, ClassInvalidArgument},
@@ -220,10 +244,32 @@ func classifyKnown(err error) (Class, bool) {
 }
 
 // Classify относит ошибку к классу исхода вызова. nil — ClassOK.
+//
+// Две ошибки подключения проверяются ДО таблицы (transport-trust.md §2.1, §10 п. 3):
+//
+//   - отказ подлинности сервера (ServerTrust, TLS, свежесть) — ClassUntrustedServer (ADR-137 п. 3,
+//     PHOTON_ERR_UNTRUSTED_SERVER); причина — в тексте ошибки (Photon_GetLastError). До ADR-137 такой отказ
+//     отдавался как ClassNotConnected, а ещё раньше попадал в INTERNAL, как дефект развёртывания;
+//   - исчерпанная лестница — ClassNotConnected, даже если какие-то ступени оборвал их собственный
+//     предел: errors.Is нашёл бы в попытках context.DeadlineExceeded и выдал бы ClassTimeout, хотя
+//     бюджет вызывающего цел. Лестница, остановленная отменой вызывающего, идёт в таблицу как обычно.
 func Classify(err error) Class {
 	if err == nil {
 		return ClassOK
 	}
+	if isUntrustedServer(err) {
+		return ClassUntrustedServer
+	}
+	var nr *autodial.ErrNoRoute
+	if errors.As(err, &nr) && !nr.Stopped {
+		return ClassNotConnected
+	}
 	c, _ := classifyKnown(err)
 	return c
+}
+
+// isUntrustedServer — отказ подлинности сервера: проверка ServerTrust или TLS.
+func isUntrustedServer(err error) bool {
+	var ce *servertrust.ChainError
+	return errors.As(err, &ce) || errors.Is(err, ErrTrustChanged) || errors.Is(err, ErrTrustStale) || autodial.IsSecurityFailure(err)
 }

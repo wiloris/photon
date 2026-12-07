@@ -179,12 +179,17 @@ func ParseConfig(raw []byte) (Config, error)
 ```json
 {
   "bridge": {
-    "endpoint":         "bridge.example.net:4443",
+    "endpoint":         "vpn.wiloris.ru:4443",
     "session_token":    "<Mattermost Session ID>",
     "connect_timeout_ms": 15000,
     "call_timeout_ms":     30000,
     "keepalive_ms":        15000,
-    "tls": { "insecure_skip_verify": false, "server_name": "" }
+    "tls": { "insecure_skip_verify": false, "server_name": "",
+             "trust": { "roots_pem": ["<PEM R1>", "<PEM R2>", "<PEM R3>"],
+                        "policy_oid": "1.3.6.1.4.1.<PEN>.1.1",
+                        "status_path": "/.well-known/photon-server-trust/status.dsse",
+                        "baseline_status_b64": "<base64 status.dsse сборки>",
+                        "state_path": "<только без секции storage>" } }
   }
 }
 ```
@@ -207,6 +212,27 @@ func ParseConfig(raw []byte) (Config, error)
   **не** `INVALID_ARGUMENT`: аргументы вызова верны, отсутствует адресат.
   Проверка кода действия при этом происходит **раньше** и не зависит от наличия
   секции (§5, T-1).
+- **`bridge.tls.trust`** — доверие к серверу по ADR «Доверие к серверу» (§11.2, этап 3):
+  `{"roots_pem": ["<PEM>", …], "policy_oid": "1.3.6.1.4.1.<PEN>.1.1", "status_path": "/…"}`.
+  С секцией стандартная проверка Go заменяется проверкой `docs/server-trust.md` §4 в
+  `tls.Config.VerifyConnection` (вызывается и при возобновлении сессии): только корни сборки, OID
+  точки `bridge`, IP соединения. Ошибки конфигурации, а не откат к стандартной проверке:
+  `trust` вместе с `insecure_skip_verify: true`; меньше двух корней или неверный PEM/ключ;
+  `policy_oid` не в десятичной записи; `status_path` не абсолютный; `endpoint` не IP-литерал.
+  `addr` проверки §4.5 п. 3 — IP **конечной точки каждого соединения**, а не адрес из конфигурации:
+  транспорт по умолчанию (`transport_factory.go`) выдаёт каждой конечной точке собственную проверку, и
+  подписка и медиа к цели действия 814 проверяются по адресу цели (R-09 рецензии Фазы 2). С `trust`
+  цель 814 — только IP-литерал; туннели и маскировка не поддерживаются до поправки ADR. Инстанс без
+  адресата задаёт доверие секцией `bridge` без `endpoint`. Статус Core получает QUIC-режимом
+  `trust_status` (`bridge-session.md` §2.1) у `endpoint`, без него — у текущей цели 814; `status_path`
+  не запрашивает. Внутри `trust` неизвестные поля, как и везде, игнорируются.
+- **Состояние доверия** (ADR §4.7) хранится в namespace `photon.servertrust` секции `storage`, а без неё —
+  в файле `trust.state_path` (абсолютный путь). С `trust` должно быть ровно одно из двух: без места —
+  ошибка (в памяти отзывы не пережили бы перезапуск), оба — ошибка (неоднозначно).
+  `trust.baseline_status_b64` — базовый статус сборки (base64 конверта DSSE), необязателен; не
+  применимый к пустому состоянию — ошибка конфигурации. Формат записи — `photon-server-trust-state/1`
+  (`services/truststore`); запись прежнего формата `engram-server-trust-state/1` читается и пересохраняется
+  в новом (ADR-141).
 
 ### 4.3 Транспорт — поле конфигурации, не выбор bindings
 
@@ -562,7 +588,7 @@ Failure-oriented обязательны (`CLAUDE.md`). Три бага Phase 9�
 дореализовывать молча и не выдавать пробел за сделанное.
 
 1. ~~**Прогон против живого Bridge через диспетчер.**~~ **Закрыто**
-   (2026-09-02, `bridge.example.net:4443`, Mattermost 9.11): режим
+   (2026-09-02, `bridge.example.com:4443`, Mattermost 9.11): режим
    `-mode dispatch` выполнен, вместе с `action`, `subscribe` и `lost`.
    Подтверждены ленивое подключение (счётчиком подключений, а не временем
    ответа), переиспользование соединения, синглфлайт, `ok:false` конвертом,

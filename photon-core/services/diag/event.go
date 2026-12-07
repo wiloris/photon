@@ -64,10 +64,10 @@ const (
 	KindTxFailed       // транзакция с ошибкой: tx, class, started, rolled_back, dur_us
 	KindTxSlow         // транзакция дольше порога: tx, wait_us, exec_us, commit_us
 
-	// autodial — схема заложена заранее; событий нет, пока Autodial не
-	// подключён к рабочему пути (ADR-130 §2.3, отдельное решение).
+	// autodial
 	KindRouteSelected // выбор маршрута: family, transport
 	KindRouteAttempt  // попытка по маршруту: family, transport, dur_us, class
+	KindExchangeStage // correlation, stage, attempt and outcome class
 
 	kindEnd
 )
@@ -94,6 +94,7 @@ var kindInfo = [...]struct {
 	KindTxSlow:         {"tx_slow", CompStorage},
 	KindRouteSelected:  {"route_selected", CompAutodial},
 	KindRouteAttempt:   {"route_attempt", CompAutodial},
+	KindExchangeStage:  {"exchange_stage", CompTransport},
 }
 
 func (k Kind) String() string {
@@ -155,30 +156,34 @@ const (
 	KeyFamily     // семейство адресов маршрута
 	KeyTransport  // транспорт маршрута или подключения
 	KeyRemote     // фактический адрес установленного соединения
+	KeyCorrelation
+	KeyStage
 	keyEnd
 )
 
 var keyNames = [...]string{
-	KeyDurUS:      "dur_us",
-	KeyWaitUS:     "wait_us",
-	KeyExecUS:     "exec_us",
-	KeyCommitUS:   "commit_us",
-	KeyClass:      "class",
-	KeyText:       "text",
-	KeyAction:     "action",
-	KeyResource:   "resource",
-	KeyFrom:       "from",
-	KeyTo:         "to",
-	KeyAttempt:    "attempt",
-	KeyTx:         "tx",
-	KeyStarted:    "started",
-	KeyRolledBack: "rolled_back",
-	KeyEndpoint:   "endpoint",
-	KeyQueue:      "queue",
-	KeyEvent:      "event",
-	KeyFamily:     "family",
-	KeyTransport:  "transport",
-	KeyRemote:     "remote",
+	KeyDurUS:       "dur_us",
+	KeyWaitUS:      "wait_us",
+	KeyExecUS:      "exec_us",
+	KeyCommitUS:    "commit_us",
+	KeyClass:       "class",
+	KeyText:        "text",
+	KeyAction:      "action",
+	KeyResource:    "resource",
+	KeyFrom:        "from",
+	KeyTo:          "to",
+	KeyAttempt:     "attempt",
+	KeyTx:          "tx",
+	KeyStarted:     "started",
+	KeyRolledBack:  "rolled_back",
+	KeyEndpoint:    "endpoint",
+	KeyQueue:       "queue",
+	KeyEvent:       "event",
+	KeyFamily:      "family",
+	KeyTransport:   "transport",
+	KeyRemote:      "remote",
+	KeyCorrelation: "correlation",
+	KeyStage:       "stage",
 }
 
 func (k Key) String() string {

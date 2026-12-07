@@ -2,35 +2,37 @@ package coreops
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"sync"
 	"time"
 
 	"github.com/wiloris/photon/photon-core/p2pmsg"
-	"github.com/wiloris/photon/photon-core/services/p2phost"
+	"github.com/wiloris/photon/photon-core/ports"
 	"github.com/wiloris/photon/photon-plugin-runtime/ipc"
 )
 
 // Исполнитель домена p2p.* (ADR-076, условие 5 из шести).
 //
-// Сессии и согласования ведёт единый P2P-исполнитель Core (services/p2phost)
-// — тот же, что у хоста приложения (ADR-116); собственного реестра здесь
-// больше нет. Отсюда — только граница ADR-076: владелец = PluginID, формы
-// запросов и событий, коды ошибок IPC, срок ожидания установления §7.7.
+// Плагину не проходит наружу ни один тип Photon: ни ports.Session, ни
+// ports.Stream, ни типы Pion. Только непрозрачные строки handle и
+// непрозрачные байты нагрузки (ADR-076 §3.2).
 //
-// Провод не меняется: исполнитель собран без кадра-«привета» и без
-// служебных потоков (NoHello, NoStreams) — ровно так, как coreops говорил до
-// переноса. Плагину не проходит ни один тип Photon (ADR-076 §3.2).
+// ports.P2P и p2pmsg используются КАК ЕСТЬ: ни один из них этим файлом не
+// меняется (ADR-020, ADR-075).
 
 // Причины закрытия — закрытый перечень ADR-076 §3.4. Свободного текста нет:
-// решения плагин принимает по этому значению. local, remote, failed и
-// slow_consumer приходят из исполнителя; plugin_stopped задаёт runtime.
+// решения плагин принимает по этому значению.
 const (
-	reasonLocal         = p2phost.ReasonLocal
-	reasonRemote        = p2phost.ReasonRemote
-	reasonFailed        = p2phost.ReasonFailed
+	reasonLocal         = "local"
+	reasonRemote        = "remote"
+	reasonFailed        = "failed"
 	reasonPluginStopped = "plugin_stopped"
-	reasonSlowConsumer  = p2phost.ReasonSlowConsumer
+	reasonSlowConsumer  = "slow_consumer"
 )
 
 const (
@@ -57,43 +59,139 @@ const defaultP2PEstablishTimeout = 20 * time.Second
 // умолчании.
 const establishMargin = 500 * time.Millisecond
 
-// newP2PExecutor собирает единый исполнитель под контракт ADR-076.
-func newP2PExecutor(cfg Config) (*p2phost.Executor, error) {
-	emit := cfg.EmitEvent
-	return p2phost.New(p2phost.Config{
-		Adapter:          cfg.P2P, // адаптером владеет композиция
-		EstablishTimeout: cfg.P2PEstablishTimeout,
-		NoHello:          true,
-		NoStreams:        true,
-		// ADR-076 §7, решение 8: предел ADR-075 (1 MiB) сохраняется.
-		PayloadLimit: p2pmsg.MaxMessageSize,
-		// ADR-076 §7, решение 9: лимит сессий не вводится.
-		SessionLimit: -1,
-		// Очередь событий IPC отбрасывает при переполнении; отказ на
-		// сообщении исполнитель превращает в slow_consumer (ADR-076 §3.11).
-		// Отправка p2p.closed может не удаться (переполнение, плагин уже
-		// остановлен) — это не повод удерживать ресурсы: плагин узнает о
-		// состоянии по NOT_FOUND следующей операции.
-		Sink: func(pluginID string, ev p2phost.Event) bool {
-			var typ string
-			var v any
-			switch ev.Type {
-			case p2phost.EventMessage:
-				typ, v = eventMessage, p2pMessageEvent{SessionID: ev.SessionID, Payload: ev.Payload}
-			case p2phost.EventClosed:
-				typ, v = eventClosed, p2pClosedEvent{SessionID: ev.SessionID, Reason: ev.Reason}
-			default:
-				// p2p.established нет (ADR-076 §7, решение 1): о готовности
-				// плагин узнаёт из p2p.peer.
-				return true
-			}
-			payload, err := json.Marshal(v)
-			if err != nil {
-				return false
-			}
-			return emit(pluginID, typ, payload) == nil
-		},
-	})
+type p2pRole int
+
+const (
+	roleInitiator p2pRole = iota // create_offer → complete: поток открывает
+	roleResponder                // accept_offer: поток принимает
+)
+
+// p2pSession — запись реестра. Владелец — runtime (ADR-076 §3.8).
+type p2pSession struct {
+	id       string
+	pluginID string
+	role     p2pRole
+	sess     ports.Session
+
+	// ctx живёт ДОЛЬШЕ любого запроса и отменяется только закрытием.
+	//
+	// Ловушка ADR-044 §6.1 обезврежена именно здесь: согласование
+	// продолжается после возврата из вызова, и привязка его к контексту
+	// одного IPC-запроса убивала бы сессию сразу после ответа плагину.
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	// ready закрывается, когда conv готов либо установление провалилось.
+	// Закрытие канала — точка синхронизации для conv и convErr.
+	ready   chan struct{}
+	conv    *p2pmsg.Conversation
+	convErr error
+
+	// sendMu сериализует p2p.send (ADR-076 §3.10).
+	//
+	// p2pmsg.Conversation не потокобезопасен для параллельных Send, а IPC
+	// допускает десятки запросов в полёте. Без этого мьютекса два
+	// одновременных send перемешали бы байты двух кадров — молчаливая
+	// порча, худший вид отказа.
+	sendMu sync.Mutex
+
+	mu     sync.Mutex
+	reason string // причина закрытия; первая победила
+	closed bool
+}
+
+// negotiation — начатое create_offer и ещё не завершённое согласование.
+type negotiation struct {
+	pluginID string
+	peer     ports.PublicKey
+	ctx      context.Context
+	cancel   context.CancelFunc
+}
+
+// p2pRegistry — реестр runtime. Состояние живёт здесь, у плагина только
+// строка (ADR-076 §3.8).
+type p2pRegistry struct {
+	mu           sync.Mutex
+	sessions     map[string]*p2pSession
+	negotiations map[string]*negotiation
+}
+
+func newP2PRegistry() *p2pRegistry {
+	return &p2pRegistry{
+		sessions:     make(map[string]*p2pSession),
+		negotiations: make(map[string]*negotiation),
+	}
+}
+
+// lookup возвращает сессию ТОЛЬКО владельцу.
+//
+// Чужой, неизвестный и уже закрытый handle неотличимы, и это решение
+// ADR-076 §7.2: FORBIDDEN подтверждал бы существование сессии, то есть давал
+// бы перебором оракул о соседях. Цена названа там же — плагин не отличает
+// свою закрытую сессию от чужой живой.
+func (r *p2pRegistry) lookup(pluginID, id string) (*p2pSession, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ps, ok := r.sessions[id]
+	if !ok || ps.pluginID != pluginID {
+		return nil, false
+	}
+	return ps, true
+}
+
+func (r *p2pRegistry) put(ps *p2pSession) {
+	r.mu.Lock()
+	r.sessions[ps.id] = ps
+	r.mu.Unlock()
+}
+
+func (r *p2pRegistry) drop(id string) {
+	r.mu.Lock()
+	delete(r.sessions, id)
+	r.mu.Unlock()
+}
+
+// takeNegotiation изымает согласование: потребляется РОВНО ОДИН РАЗ.
+// Повторный complete — ошибка, а не вторая сессия и не та же самая
+// (ADR-044 §6, ADR-076 §3.6).
+func (r *p2pRegistry) takeNegotiation(pluginID, id string) (*negotiation, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n, ok := r.negotiations[id]
+	if !ok || n.pluginID != pluginID {
+		return nil, false
+	}
+	delete(r.negotiations, id)
+	return n, true
+}
+
+func (r *p2pRegistry) putNegotiation(id string, n *negotiation) {
+	r.mu.Lock()
+	r.negotiations[id] = n
+	r.mu.Unlock()
+}
+
+// sessionsOf — все сессии плагина; используется при остановке.
+func (r *p2pRegistry) sessionsOf(pluginID string) []*p2pSession {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []*p2pSession
+	for _, ps := range r.sessions {
+		if ps.pluginID == pluginID {
+			out = append(out, ps)
+		}
+	}
+	return out
+}
+
+// ── handle ──────────────────────────────────────────────────────────
+
+func newHandle() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b[:]), nil
 }
 
 // ── формы запросов и ответов (sdk-boundary.md §3) ────────────────────
@@ -143,13 +241,12 @@ type p2pClosedEvent struct {
 
 var errP2PUnsupported = ipc.NewOpError(ipc.ErrUnsupported, "p2p is not available in this composition")
 
-// errNotFound — единственный ответ на чужой, неизвестный и закрытый handle
-// (ADR-076 §3.7).
+// errNotFound — единственный ответ на чужой, неизвестный и закрытый handle.
 func errNotFound() error {
 	return ipc.NewOpError(ipc.ErrNotFound, "no such session")
 }
 
-func (h *Handler) p2pAvailable() bool { return h.p2p != nil }
+func (h *Handler) p2pAvailable() bool { return h.cfg.P2P != nil }
 
 // establishDeadline — срок ожидания установления для ОДНОГО запроса.
 //
@@ -172,35 +269,150 @@ func (h *Handler) establishDeadline(ctx context.Context) (context.Context, conte
 	return context.WithTimeout(ctx, cap)
 }
 
-// awaitEstablished ждёт установления своей сессии: post-establishment
-// query ADR-076 §3.9 — блокирует до established либо терминального исхода.
-func (h *Handler) awaitEstablished(ctx context.Context, pluginID, sessionID string) error {
-	wctx, cancel := h.establishDeadline(ctx)
-	defer cancel()
-	err := h.p2p.Await(wctx, pluginID, sessionID)
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, p2phost.ErrNotFound):
-		return errNotFound()
-	default:
-		return ipc.NewOpError(ipc.ErrInternal, "session is not established")
+// awaitConversation ждёт готовности разговора.
+//
+// Это же — ожидание установления: поток открывается только после
+// established (ADR-044 §1), поэтому отдельного признака готовности не нужно,
+// и события p2p.established не существует (ADR-076 §7.1).
+func (ps *p2pSession) awaitConversation(ctx context.Context) (*p2pmsg.Conversation, error) {
+	select {
+	case <-ps.ready:
+		if ps.convErr != nil {
+			return nil, ps.convErr
+		}
+		return ps.conv, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 }
 
-// ClosePluginSessions закрывает все сессии плагина и снимает его
-// согласования.
+// markClosing фиксирует причину закрытия. Первая побеждает: причина, по
+// которой сессия закрылась, не должна подменяться следствием.
+func (ps *p2pSession) markClosing(reason string) bool {
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	if ps.closed {
+		return false
+	}
+	ps.closed = true
+	ps.reason = reason
+	return true
+}
+
+func (ps *p2pSession) closingReason() string {
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	return ps.reason
+}
+
+func (ps *p2pSession) isClosed() bool {
+	ps.mu.Lock()
+	defer ps.mu.Unlock()
+	return ps.closed
+}
+
+// closeSession снимает сессию с учёта и рвёт канал.
+//
+// Событие p2p.closed отсюда НЕ отправляется: единственный отправитель
+// событий сессии — её насос (см. pump). Так гарантируется порядок ADR-076
+// §3.10: все p2p.message приходят раньше p2p.closed этой же сессии.
+func (h *Handler) closeSession(ps *p2pSession, reason string) {
+	if !ps.markClosing(reason) {
+		return
+	}
+	h.p2p.drop(ps.id)
+	_ = ps.sess.Close()
+	ps.cancel()
+}
+
+func (h *Handler) emit(pluginID, eventType string, v any) error {
+	payload, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return h.cfg.EmitEvent(pluginID, eventType, payload)
+}
+
+// pump — единственный отправитель событий сессии.
+//
+// Сначала дожидается потока (то есть установления), затем превращает каждый
+// принятый кадр в p2p.message. Выходя, отправляет p2p.closed — поэтому
+// порядок «все сообщения раньше закрытия» держится по построению, а не по
+// договорённости.
+func (h *Handler) pump(ps *p2pSession) {
+	var st ports.Stream
+	var err error
+	if ps.role == roleInitiator {
+		st, err = ps.sess.OpenStream(ps.ctx)
+	} else {
+		st, err = ps.sess.AcceptStream(ps.ctx)
+	}
+	if err != nil {
+		ps.convErr = fmt.Errorf("p2p: establishment failed: %w", err)
+		close(ps.ready)
+		h.finish(ps, reasonFailed)
+		return
+	}
+	ps.conv = p2pmsg.New(st)
+	close(ps.ready)
+
+	for {
+		msg, rerr := ps.conv.Recv()
+		if rerr != nil {
+			// io.EOF — собеседник закрыл сессию либо завершил отправку;
+			// на уровне потока они неразличимы, и это измерено
+			// (ADR-075 §6.1), а не предположено.
+			reason := reasonFailed
+			if errors.Is(rerr, io.EOF) {
+				reason = reasonRemote
+			}
+			h.finish(ps, reason)
+			return
+		}
+		if eerr := h.emit(ps.pluginID, eventMessage, p2pMessageEvent{
+			SessionID: ps.id, Payload: msg,
+		}); eerr != nil {
+			// Очередь событий отбрасывает при переполнении
+			// (ipc/session.go, threat model T9). Молчаливая потеря
+			// сообщения неотличима от неотправленного и обнаруживается
+			// только сверкой, которой в этом контракте нет, — поэтому
+			// теряется СЕССИЯ, и громко (ADR-076 §7.3).
+			h.finish(ps, reasonSlowConsumer)
+			return
+		}
+	}
+}
+
+// finish закрывает сессию и отправляет единственное p2p.closed.
+func (h *Handler) finish(ps *p2pSession, reason string) {
+	h.closeSession(ps, reason) // причина уже могла быть выставлена закрывающим
+	// Отправка может не удаться — например, когда закрытие вызвано именно
+	// переполнением очереди либо остановкой плагина. Это не повод
+	// удерживать ресурсы: плагин узнает о состоянии по NOT_FOUND от
+	// следующей операции.
+	_ = h.emit(ps.pluginID, eventClosed, p2pClosedEvent{
+		SessionID: ps.id, Reason: ps.closingReason(),
+	})
+}
+
+// ClosePluginSessions закрывает все сессии плагина.
 //
 // Вызывается композицией при завершении жизненного цикла плагина —
 // штатная остановка, аварийное завершение, крах процесса (ADR-076 §3.8).
 // Сессия, пережившая плагина, была бы утечкой сокетов и ICE-агентов, а
-// собеседник ждал бы ответа от того, кого уже нет. p2p.closed с
-// plugin_stopped уходит, если канал событий ещё жив.
+// собеседник ждал бы ответа от того, кого уже нет.
 func (h *Handler) ClosePluginSessions(pluginID string) {
-	if h.p2p == nil {
-		return
+	for _, ps := range h.p2p.sessionsOf(pluginID) {
+		h.closeSession(ps, reasonPluginStopped)
 	}
-	h.p2p.CloseOwner(pluginID, reasonPluginStopped)
+	h.p2p.mu.Lock()
+	for id, n := range h.p2p.negotiations {
+		if n.pluginID == pluginID {
+			n.cancel()
+			delete(h.p2p.negotiations, id)
+		}
+	}
+	h.p2p.mu.Unlock()
 }
 
 // ── операции ────────────────────────────────────────────────────────
@@ -216,13 +428,29 @@ func (h *Handler) p2pCreateOffer(ctx context.Context, caller ipc.CallerInfo, pay
 	if len(req.PeerPubKey) == 0 {
 		return nil, ipc.NewOpError(ipc.ErrInvalidRequest, "peer_pubkey is required")
 	}
-	// Контекст согласования исполнитель держит сам, не привязывая его к
-	// запросу: между create_offer и complete стоит чужой канал доставки
-	// (ADR-042) — ловушка ADR-044 §6.1.
-	id, offer, err := h.p2p.OfferAs(ctx, caller.PluginID, req.PeerPubKey, nil)
+
+	// Контекст согласования НЕ привязан к запросу: между create_offer и
+	// complete стоит чужой канал доставки (ADR-042), и ответ может не
+	// прийти никогда. Привязка к ctx запроса убила бы согласование сразу
+	// после ответа плагину — ловушка ADR-044 §6.1.
+	negCtx, cancel := context.WithTimeout(context.Background(), h.p2pCap())
+
+	offer, err := h.cfg.P2P.CreateOffer(negCtx, ports.PublicKey(req.PeerPubKey))
 	if err != nil {
+		cancel()
 		return nil, ipc.NewOpError(ipc.ErrInternal, "create offer failed")
 	}
+	id, err := newHandle()
+	if err != nil {
+		cancel()
+		return nil, ipc.NewOpError(ipc.ErrInternal, "handle generation failed")
+	}
+	h.p2p.putNegotiation(id, &negotiation{
+		pluginID: caller.PluginID,
+		peer:     ports.PublicKey(req.PeerPubKey),
+		ctx:      negCtx,
+		cancel:   cancel,
+	})
 	return json.Marshal(p2pCreateOfferResponse{NegotiationID: id, Offer: offer})
 }
 
@@ -237,11 +465,20 @@ func (h *Handler) p2pAcceptOffer(ctx context.Context, caller ipc.CallerInfo, pay
 	if len(req.PeerPubKey) == 0 || len(req.Offer) == 0 {
 		return nil, ipc.NewOpError(ipc.ErrInvalidRequest, "peer_pubkey and offer are required")
 	}
-	id, answer, err := h.p2p.AcceptAs(ctx, caller.PluginID, req.PeerPubKey, req.Offer, nil)
+
+	sessCtx, cancel := context.WithCancel(context.Background())
+	answer, sess, err := h.cfg.P2P.AcceptOffer(sessCtx, ports.PublicKey(req.PeerPubKey), req.Offer)
 	if err != nil {
+		cancel()
 		return nil, ipc.NewOpError(ipc.ErrInvalidRequest, "offer rejected")
 	}
-	return json.Marshal(p2pAcceptOfferResponse{SessionID: id, Answer: answer})
+	ps, err := h.registerSession(caller.PluginID, sess, roleResponder, sessCtx, cancel)
+	if err != nil {
+		cancel()
+		_ = sess.Close()
+		return nil, err
+	}
+	return json.Marshal(p2pAcceptOfferResponse{SessionID: ps.id, Answer: answer})
 }
 
 func (h *Handler) p2pComplete(ctx context.Context, caller ipc.CallerInfo, payload []byte) ([]byte, error) {
@@ -252,36 +489,45 @@ func (h *Handler) p2pComplete(ctx context.Context, caller ipc.CallerInfo, payloa
 	if err := decode(payload, &req); err != nil {
 		return nil, err
 	}
-	id, err := h.p2p.CompleteAs(ctx, caller.PluginID, req.NegotiationID, req.Answer)
-	switch {
-	case err == nil:
-		return json.Marshal(p2pCompleteResponse{SessionID: id})
-	case errors.Is(err, p2phost.ErrNotFound):
+	neg, ok := h.p2p.takeNegotiation(caller.PluginID, req.NegotiationID)
+	if !ok {
 		// Чужое и неизвестное согласование неотличимы — то же правило,
 		// что для сессий (ADR-076 §7.2). Повторный complete попадает
 		// сюда же: согласование потребляется ровно один раз.
 		return nil, ipc.NewOpError(ipc.ErrNotFound, "no such negotiation")
-	default:
+	}
+	sess, err := h.cfg.P2P.CompleteSession(neg.ctx, neg.peer, req.Answer)
+	if err != nil {
+		neg.cancel()
 		return nil, ipc.NewOpError(ipc.ErrInvalidRequest, "answer rejected")
 	}
+	ps, err := h.registerSession(caller.PluginID, sess, roleInitiator, neg.ctx, neg.cancel)
+	if err != nil {
+		neg.cancel()
+		_ = sess.Close()
+		return nil, err
+	}
+	return json.Marshal(p2pCompleteResponse{SessionID: ps.id})
 }
 
 func (h *Handler) p2pPeer(ctx context.Context, caller ipc.CallerInfo, payload []byte) ([]byte, error) {
 	if !h.p2pAvailable() {
 		return nil, errP2PUnsupported
 	}
-	var req p2pSessionRequest
-	if err := decode(payload, &req); err != nil {
+	ps, err := h.sessionFromPayload(caller, payload)
+	if err != nil {
 		return nil, err
 	}
-	if err := h.awaitEstablished(ctx, caller.PluginID, req.SessionID); err != nil {
-		return nil, err
+
+	// post-establishment query: блокирует до established либо
+	// терминального исхода (ADR-076 §7.1). Срок — §7.7.
+	wctx, cancel := h.establishDeadline(ctx)
+	defer cancel()
+	if _, err := ps.awaitConversation(wctx); err != nil {
+		return nil, ipc.NewOpError(ipc.ErrInternal, "session is not established")
 	}
-	peer, err := h.p2p.Peer(caller.PluginID, req.SessionID)
-	if errors.Is(err, p2phost.ErrNotFound) {
-		return nil, errNotFound()
-	}
-	if err != nil || peer == nil {
+	peer := ps.sess.Peer()
+	if peer == nil {
 		return nil, ipc.NewOpError(ipc.ErrInternal, "peer is not confirmed")
 	}
 	return json.Marshal(p2pPeerResponse{PeerPubKey: peer})
@@ -295,36 +541,82 @@ func (h *Handler) p2pSend(ctx context.Context, caller ipc.CallerInfo, payload []
 	if err := decode(payload, &req); err != nil {
 		return nil, err
 	}
-	if err := h.awaitEstablished(ctx, caller.PluginID, req.SessionID); err != nil {
-		return nil, err
-	}
-	// Сериализация по сессии — в исполнителе (ADR-076 §3.10): порядок кадров
-	// определяется моментом ПРИНЯТИЯ, а не порядком вызовов плагина.
-	err := h.p2p.SendAs(caller.PluginID, req.SessionID, req.Payload)
-	switch {
-	case err == nil:
-		return []byte("{}"), nil
-	case errors.Is(err, p2phost.ErrPayloadTooBig):
-		return nil, ipc.NewOpError(ipc.ErrInvalidRequest, "payload exceeds p2p message limit")
-	case errors.Is(err, p2phost.ErrNotFound):
+	ps, ok := h.p2p.lookup(caller.PluginID, req.SessionID)
+	if !ok {
 		return nil, errNotFound()
-	default:
-		// Отказ записи терминален для разговора: исполнитель закрыл сессию,
-		// p2p.closed придёт после всех её p2p.message.
+	}
+
+	wctx, cancel := h.establishDeadline(ctx)
+	defer cancel()
+	conv, err := ps.awaitConversation(wctx)
+	if err != nil {
+		return nil, ipc.NewOpError(ipc.ErrInternal, "session is not established")
+	}
+
+	// Сериализация по сессии — ADR-076 §3.10. Порядок кадров определяется
+	// моментом ПРИНЯТИЯ runtime, а не порядком вызовов плагина: при
+	// конкурентных запросах второй порядок платформе неизвестен.
+	ps.sendMu.Lock()
+	serr := conv.Send(req.Payload)
+	ps.sendMu.Unlock()
+	if serr != nil {
+		if errors.Is(serr, p2pmsg.ErrMessageTooLarge) {
+			return nil, ipc.NewOpError(ipc.ErrInvalidRequest, "payload exceeds p2p message limit")
+		}
+		// Отказ записи терминален для разговора: сессию закрываем, а
+		// p2p.closed отправит насос.
+		h.closeSession(ps, reasonFailed)
 		return nil, ipc.NewOpError(ipc.ErrInternal, "send failed")
 	}
+	return []byte("{}"), nil
 }
 
 func (h *Handler) p2pClose(ctx context.Context, caller ipc.CallerInfo, payload []byte) ([]byte, error) {
 	if !h.p2pAvailable() {
 		return nil, errP2PUnsupported
 	}
+	ps, err := h.sessionFromPayload(caller, payload)
+	if err != nil {
+		return nil, err
+	}
+	// Причина фиксируется здесь, событие отправит насос — единственный
+	// отправитель событий сессии.
+	h.closeSession(ps, reasonLocal)
+	return []byte("{}"), nil
+}
+
+// ── вспомогательное ─────────────────────────────────────────────────
+
+func (h *Handler) p2pCap() time.Duration {
+	if h.cfg.P2PEstablishTimeout > 0 {
+		return h.cfg.P2PEstablishTimeout
+	}
+	return defaultP2PEstablishTimeout
+}
+
+func (h *Handler) sessionFromPayload(caller ipc.CallerInfo, payload []byte) (*p2pSession, error) {
 	var req p2pSessionRequest
 	if err := decode(payload, &req); err != nil {
 		return nil, err
 	}
-	if err := h.p2p.CloseSession(caller.PluginID, req.SessionID); err != nil {
+	ps, ok := h.p2p.lookup(caller.PluginID, req.SessionID)
+	if !ok {
 		return nil, errNotFound()
 	}
-	return []byte("{}"), nil
+	return ps, nil
+}
+
+func (h *Handler) registerSession(pluginID string, sess ports.Session, role p2pRole,
+	ctx context.Context, cancel context.CancelFunc) (*p2pSession, error) {
+	id, err := newHandle()
+	if err != nil {
+		return nil, ipc.NewOpError(ipc.ErrInternal, "handle generation failed")
+	}
+	ps := &p2pSession{
+		id: id, pluginID: pluginID, role: role, sess: sess,
+		ctx: ctx, cancel: cancel, ready: make(chan struct{}),
+	}
+	h.p2p.put(ps)
+	go h.pump(ps)
+	return ps, nil
 }

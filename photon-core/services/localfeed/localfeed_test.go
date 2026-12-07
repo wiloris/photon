@@ -11,8 +11,6 @@ import (
 	bolt "go.etcd.io/bbolt"
 
 	bboltadapter "github.com/wiloris/photon/photon-core/adapters/bbolt"
-	"github.com/wiloris/photon/photon-core/ports"
-	"github.com/wiloris/photon/photon-core/services/diag"
 )
 
 // Тесты идут против НАСТОЯЩЕГО adapters/bbolt, а не фиктивного хранилища.
@@ -29,14 +27,7 @@ func newStore(t testing.TB) (*Store, *Stats) {
 	}
 	t.Cleanup(func() { st.Close(context.Background()) })
 	stats := &Stats{}
-	var ps ports.Storage = st
-	// Замер ADR-130 §5.6: тот же сценарий под декоратором диагностики.
-	// Переменная окружения — только для чередующихся прогонов бенчмарков.
-	if os.Getenv("PHOTON_BENCH_DIAG") == "1" {
-		d, _ := diag.New(diag.Config{})
-		ps = diag.WrapStorage(st, d, nil)
-	}
-	s := New(ps, stats)
+	s := New(st, stats)
 	if err := s.Prepare(context.Background()); err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}

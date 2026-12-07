@@ -74,27 +74,18 @@ mkdir hello && cd hello
 go mod init example.com/hello
 ```
 
-SDK подключается как обычная зависимость — версия берётся из тега
-`photon-plugin-sdk/vX.Y.Z` репозитория:
-
-```sh
-go get github.com/wiloris/photon/photon-plugin-sdk@v0.1.0
-```
+SDK подключается как обычная зависимость. Пока модуль не опубликован,
+используйте `replace` на каталог с исходниками:
 
 ```
 // go.mod
 module example.com/hello
 
-go 1.22
+go 1.26.10
 
-require github.com/wiloris/photon/photon-plugin-sdk v0.1.0
-```
+require github.com/wiloris/photon-plugin-sdk v0.0.0
 
-Чтобы собрать плагин против локальной копии SDK (например, проверяя правку в
-нём), добавьте `replace` на каталог с исходниками:
-
-```
-replace github.com/wiloris/photon/photon-plugin-sdk => ../photon/photon-plugin-sdk
+replace github.com/wiloris/photon-plugin-sdk => ../photon/photon-plugin-sdk
 ```
 
 ### 2.2 Скелет плагина
@@ -109,7 +100,7 @@ import (
 	"fmt"
 	"os"
 
-	sdk "github.com/wiloris/photon/photon-plugin-sdk"
+	sdk "github.com/wiloris/photon-plugin-sdk"
 )
 
 func main() {

@@ -59,6 +59,8 @@ func (s *fakeStream) Read(p []byte) (int, error) {
 	return copy(p, b), nil
 }
 func (s *fakeStream) Write(p []byte) (int, error) { return len(p), nil }
+func (s *fakeStream) Abort() error                { return s.Close() }
+func (s *fakeStream) StopReceiving() error        { return s.Close() }
 func (s *fakeStream) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

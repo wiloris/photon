@@ -210,6 +210,11 @@ type pipeStream struct{ net.Conn }
 
 func (p pipeStream) Close() error { return p.Conn.Close() }
 
+// Abort и StopReceiving (ADR-144): у net.Pipe нет половин — подделка, как и
+// её Close, закрывает трубу целиком.
+func (p pipeStream) Abort() error         { return p.Conn.Close() }
+func (p pipeStream) StopReceiving() error { return p.Conn.Close() }
+
 // ── Помощники серверной стороны ─────────────────────────────────────────────
 
 // readFrames читает n JSON-значений одним декодером в переданные приёмники.

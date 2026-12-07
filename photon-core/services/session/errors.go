@@ -59,16 +59,6 @@ var (
 	// причины. См. bridge-session.md §4.
 	ErrNoResourceForAction = errors.New("session: no resource range for action code")
 
-	// ErrLocalAction — код из сотни ЛОКАЛЬНЫХ действий (800–899,
-	// ResourceLocalFeed) передан в сессию. Такие действия исполняет
-	// диспетчер хранилищем инстанса, и на провод они не выходят никогда
-	// (ADR-064 п. 2.4). До ADR-130 эта граница держалась только в
-	// диспетчере: прямой вызов Do отправил бы код на сервер. Теперь сессия
-	// отвергает его сама, до открытия стрима — второй, независимый рубеж
-	// (ADR-130 §2.8): диагностика 819/820 и любые будущие локальные коды не
-	// покидают процесс, даже если вызывающий минует диспетчер.
-	ErrLocalAction = errors.New("session: local action is not sent over the wire")
-
 	// ErrInvalidPayload — payload не является валидным JSON. Проверяется до
 	// отправки: невалидный JSON, дописанный в стрим, ломает не текущий
 	// запрос, а разбор всего последующего потока на стороне сервера.
@@ -93,6 +83,13 @@ var (
 	// потому что только он его видит; решать, восстанавливать ли связь, — слой
 	// выше (bridge-session.md §6, п. 7).
 	ErrConnectionLost = errors.New("session: connection lost")
+
+	// ErrHandshakeStall — соединение установлено, но сервер за HandshakeStall
+	// не ответил на handshake ни отказом, ни согласием: путь, на котором
+	// рукопожатие транспорта проходит, а потоки — нет (частичная блокировка
+	// UDP, молчащий сервер; docs/transport-trust.md §4). Не отказ сервера —
+	// молчание; транспорт, умеющий понижать маршрут, получает ReportBroken.
+	ErrHandshakeStall = errors.New("session: server silent during handshake")
 
 	// ── потоковая передача (DoStream) ────────────────────────────────────
 	//
@@ -119,4 +116,17 @@ var (
 	// ErrBodyLengthInvalid — объявленная длина отрицательна. Проверяется до
 	// чтения: отрицательная длина превратила бы копирование в бесконечное.
 	ErrBodyLengthInvalid = errors.New("session: declared body length is invalid")
+
+	// ErrBodyTooLarge — тело больше Config.MaxStreamBody: сверх предела в sink не записано ничего.
+	ErrBodyTooLarge = errors.New("session: body exceeds MaxStreamBody")
+)
+
+// Вход устройства в Photon Server (device.go, ADR-136).
+var (
+	// ErrNoChannelBinding — соединение не даёт exporter: доказательство не к чему привязать. Закрытый отказ
+	// до отправки чего-либо серверу.
+	ErrNoChannelBinding = errors.New("session: соединение не даёт TLS exporter — вход устройства невозможен")
+
+	// ErrEnrollRejected — сервер отверг регистрацию; причина — код сервера в тексте.
+	ErrEnrollRejected = errors.New("session: регистрация устройства отвергнута")
 )
