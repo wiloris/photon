@@ -95,7 +95,7 @@ Go, границу C он не пересекает. Здесь проверяе
 - `gofmt -l` — чисто
 - Leak-check handles: рост RSS выравнивается (164 → 240 → 24 → −160 КБ за интервал) — арены Go-рантайма, не утечка
 - Leak-check strings: 212 КБ суммарно за 400k перезаписей `lastError`, интервалы без тренда (224 → 52 → −8 → −56 КБ)
-- `livecheck_bridge` против живого Bridge (`bridge.example.net:4443`, Mattermost 9.11) — все ожидания выполнены
+- `livecheck_bridge` против живого Bridge (`bridge.example.com:4443`, Mattermost 9.11) — все ожидания выполнены
 
 Оба leak-check'а проверены **мутацией**, а не только зелёным прогоном: с
 убранным `C.free` в `setError` вердикт строк становится `LEAKS` — 4,8 МБ на

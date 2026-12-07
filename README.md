@@ -4,134 +4,107 @@
 
 ---
 
-Photon is a platform for client applications: a Go core with storage,
-identity, cryptography, QUIC transport, peer-to-peer connections and built-in
-diagnostics; a single small C ABI as its outer boundary; and, on top of it, a
-JVM SDK, developer tools and a plugin runtime.
+**Photon** is a high-performance, modular Go core and adaptive resilient transport stack for distributed, end-to-end encrypted communications featuring **MLS (RFC 9420)** group cryptography, **AES-256-GCM** encrypted local state, **Ed25519** device trust, capability-enforced untrusted plugin isolation, and low-latency multipath delivery across **QUIC**, **TCP**, and **P2P (ICE / DTLS / SCTP)**.
 
-> **Status: early public release.** The core interfaces are stable (C ABI 1.0),
-> but the core network protocol is still tied to its first server
-> implementation, and this repository contains no standalone server — see
-> [Limitations](#limitations).
+## Overview
 
-## What is here
+Distributed communication clients often tangle storage engines, cryptographic state machines, network sockets, and third-party extensibility inside platform-specific application code, making cross-platform consistency, replay protection, and key continuity difficult to verify. Photon addresses this by isolating all protocol-critical persistence, device identity, MLS end-to-end encryption, durable event delivery, and extension governance inside a strictly hexagonal Go core (`photon-core`) exposed to native hosts exclusively through a frozen 12-symbol C ABI (`photon-bindings/c`). Domain services depend solely on abstract port interfaces (`photon-core/ports`), separating cryptographic guarantees, untrusted plugin code, and server infrastructure cleanly.
 
-| component | directory | what it does |
-|---|---|---|
-| Photon Core | `photon-core/` | ports and adapters: QUIC and TCP, bbolt storage, AES-GCM, Ed25519, OIDC, P2P (ICE + DTLS + SCTP on pion); services for sessions, action dispatch, the diagnostic journal, a local feed, an outbox and media |
-| C ABI | `photon-bindings/c/` | 12 `Photon_*` functions, ABI 1.0 (`photon_core.h`) |
-| JNI bridge | `photon-bindings/jvm/` | Java/Kotlin on top of the C ABI |
-| JVM SDK | `photon-sdk/` | `dev.photon.sdk`: `PhotonClient`, configuration, events, local feed, `diagnostics()` |
-| Plugins | `photon-plugin-runtime/`, `photon-plugin-sdk/` | plugins run as separate processes with IPC, a manifest and permissions; the plugin SDK has no external dependencies |
-| Developer tools | `photon-devtools-core/`, `photon-developer-tools/` | Inspector Live, connection path, core journal; console labs for network, storage, cryptography and plugins. `photon-developer-tools` is the first Photon test client (Linux, JVM) |
+---
 
-Details: [`ARCHITECTURE.md`](ARCHITECTURE.md) (in Russian). Specifications:
-`photon-core/docs/`, `photon-bindings/docs/`, `photon-plugin-runtime/docs/`.
-Most design documents and code comments are currently in Russian.
+## Architecture & Trust Boundaries
 
-## Build and test
+Photon is structured around **Hexagonal Architecture (Ports & Adapters)**, process-isolated extension execution, and a minimal C ABI boundary:
 
-Requirements: Go 1.22 (core, bindings, plugins), JDK 21 and Gradle (JVM
-modules), a C compiler for cgo (`photon-bindings/c`), and `protoc` for
-`photon-developer-tools`. The test server
-`photon-core/tests/transportlab/bridgesim` needs Go ≥ 1.24, which
-`GOTOOLCHAIN=auto` downloads automatically.
-
-```sh
-(cd photon-core && go build ./... && go test ./...)
-(cd photon-bindings/c && go test .)
-(cd photon-plugin-sdk && go test ./...)
-(cd photon-plugin-runtime && go test -timeout 600s ./...)
-(cd photon-sdk && gradle test)
-(cd photon-devtools-core && gradle test)
-(cd photon-developer-tools && gradle test)   # builds the core .so and JNI library
+```
+Native Client (Android JNI / Desktop / C Host)
+   │  (1) Frozen C ABI (photon-bindings/c/photon_core.h — opaque handles, ABI 1.1)
+   ▼
+Photon Core (photon-core/services/) ──► MLS Engine (photon-core/adapters/mlsgo/: RFC 9420)
+   │  (2) Hexagonal Ports (photon-core/ports/)
+   ├──► Adapters (photon-core/adapters/): bbolt | aesgcm | ed25519 | mlsgo | quic | tcp | pion | mediafs | googleoidc
+   │
+   └──► Secure Plugin Runtime (photon-plugin-runtime/)
+           │  (3) Capability-checked framed IPC (no core imports downstream)
+           ▼
+        Untrusted Plugin (photon-plugin-sdk/ — Go stdlib only, zero external deps)
 ```
 
-## Usage
+### Modules & Directories
 
-Work with the core through the C ABI (`photon-bindings/c/photon_core.h`,
-`photon-bindings/c/README.md`) or from the JVM through the SDK
-(`photon-bindings/docs/sdk-api.md`). For plugins, see
-`photon-plugin-runtime/docs/plugin-development.md` and the examples in
-`photon-plugin-runtime/examples/`.
+| Component | Directory | Responsibility | Reference |
+|---|---|---|---|
+| **Hexagonal Ports** | [`photon-core/ports/`](photon-core/ports/) | Frozen interface contracts (`Storage`, `Crypto`, `Identity`, `IdentityProvider`, `Transport`, `P2P`, `Media`, `Plugin`, `Notification`) | [`photon-core/README.md`](photon-core/README.md) |
+| **Adapters** | [`photon-core/adapters/`](photon-core/adapters/) | Concrete implementations: `bbolt`, `aesgcm` (AES-256-GCM), `ed25519`, `mlsgo` (**MLS RFC 9420**), `quic`, `tcp`, `pion` (ICE/DTLS/SCTP + channel binding), `mediafs`, `googleoidc` | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| **Core Services** | [`photon-core/services/`](photon-core/services/) | Protocol & E2EE state machines: `e2ee` & `e2eeclient` (MLS/devlog/KT), `eventdelivery` (durable ACK v2), `recoverycatalog`, `transportmanager`, `autodial`, `session`, `dispatcher`, `enrollment`, `media`, `p2phost`, `diag`, `account` | [`photon-core/README.md`](photon-core/README.md) |
+| **Plugin Runtime** | [`photon-plugin-runtime/`](photon-plugin-runtime/) | Manifest parser, capability enforcement (`permissions/`), process supervisor, Linux sandbox hooks, and IPC bridge (`coreops/`) | [`photon-plugin-runtime/README.md`](photon-plugin-runtime/README.md) |
+| **Plugin SDK** | [`photon-plugin-sdk/`](photon-plugin-sdk/) | Zero-dependency Go client SDK running inside untrusted plugin processes over framed IPC | [`photon-plugin-sdk/README.md`](photon-plugin-sdk/README.md) |
+| **C ABI & JNI / JVM** | [`photon-bindings/`](photon-bindings/), [`photon-sdk/`](photon-sdk/) | Frozen C shared library (`photon_core.h`) with epoch-guarded handle registry, JNI wrapper, and Kotlin SDK (`dev.photon.sdk`) | [`photon-bindings/c/README.md`](photon-bindings/c/README.md) |
+| **Test Server & Devtools** | [`photon-core/tests/`](photon-core/tests/), [`photon-developer-tools/`](photon-developer-tools/) | Local test QUIC server (`transportlab/bridgesim`), multi-process P2P slice harness (`p2pslice`), and live inspector tools (`photon-devtools-core/`) | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 
-### Go modules
+### Trust Boundaries
 
-| module | version tag | depends on |
+1. **Core ↔ Untrusted Plugins (Capability-Enforced IPC):** `photon-plugin-sdk` imports only the Go standard library. Plugins run in separate OS processes and communicate exclusively over framed IPC (`ipc/`); `photon-plugin-runtime` verifies explicit manifest grants (`storage.read`, `storage.write`, `identity.read`, `identity.sign`, `crypto.use`) on every request.
+2. **Core ↔ Native Hosts (Frozen C ABI):** Native JVM/Android and desktop callers link only `libphoton_core.so` and its 12 exported `Photon_*` symbols in `photon_core.h`, preventing cross-runtime pointer aliasing and preserving binary stability across releases.
+3. **Device ↔ Network Nodes (Zero-Server-Trust Cryptography):** Adaptive resilient transport (`autodial` + `transportmanager` across IPv6/IPv4 QUIC TLS 1.3 and TCP fallback) uses TLS-exporter-bound Ed25519 device authentication, while message confidentiality, group membership (`devlog` + Key Transparency), and P2P sessions (`RFC 5705` channel binding + Ed25519) remain strictly end-to-end.
+
+---
+
+## Quickstart
+
+**Prerequisites:** Go `1.26+` and a C compiler (`gcc`, required for cgo C ABI verification).
+
+### 1. Verify End-to-End Multi-Process P2P (ICE / DTLS / SCTP) & MLS E2EE
+
+```sh
+# Spawns two real OS processes exchanging Ed25519 identities, DTLS channel-bound
+# SCTP frames, half-close handling, and verifies MLS RFC 9420 group operations:
+(cd photon-core && go test -v ./tests/p2pslice -run 'TestAcceptanceEchoAndDisconnect|TestCleanShutdownHalfClose' && go test -v ./adapters/mlsgo/...)
+```
+
+### 2. Verify Core, Isolated Plugin Runtime & Frozen C ABI
+
+```sh
+(cd photon-plugin-sdk && go test ./...) && \
+(cd photon-plugin-runtime && go test ./manifest/... ./permissions/... ./ipc/... ./tests/integration/...) && \
+(cd photon-bindings/c && go test .)
+```
+
+*(To exercise the local QUIC transport test harness across simulated loss/jitter or manual loopback, see [`photon-core/tests/transportlab/bridgesim/`](photon-core/tests/transportlab/bridgesim/) and [`photon-core/tests/p2pcheck/`](photon-core/tests/p2pcheck/).)*
+
+---
+
+## Go Modules & Versioning
+
+Released Go modules are versioned independently via `<module-dir>/vX.Y.Z` Git tags (checked on every push by [`tools/versioning/check_versions.py`](tools/versioning/check_versions.py)); see [`VERSIONING.md`](VERSIONING.md).
+
+| Module | Release Tag | Depends On |
 |---|---|---|
-| `github.com/wiloris/photon/photon-core` | `photon-core/vX.Y.Z` | — |
-| `github.com/wiloris/photon/photon-plugin-sdk` | `photon-plugin-sdk/vX.Y.Z` | — (no dependencies at all) |
-| `github.com/wiloris/photon/photon-plugin-runtime` | `photon-plugin-runtime/vX.Y.Z` | `photon-core`, `photon-plugin-sdk` |
-| `github.com/wiloris/photon/photon-bindings/c` | `photon-bindings/c/vX.Y.Z` | `photon-core` |
+| `github.com/wiloris/photon/photon-core` | `photon-core/vX.Y.Z` (`v0.1.0`) | — |
+| `github.com/wiloris/photon/photon-plugin-sdk` | `photon-plugin-sdk/vX.Y.Z` (`v0.1.0`) | — (zero dependencies) |
+| `github.com/wiloris/photon/photon-plugin-runtime` | `photon-plugin-runtime/vX.Y.Z` (`v0.1.0`) | `photon-core`, `photon-plugin-sdk` |
+| `github.com/wiloris/photon/photon-bindings/c` | `photon-bindings/c/vX.Y.Z` (`v0.1.0`) | `photon-core` |
+| `github.com/wiloris/photon/photon-core/tests/transportlab/bridgesim` | unversioned test server | — |
 
-Each module is versioned separately by a tag prefixed with its directory, so
-`go get github.com/wiloris/photon/photon-core@v0.1.0` resolves the tag
-`photon-core/v0.1.0`. The `require` lines between the modules name released
-versions. Inside the repository the modules also carry relative `replace`
-directives, so that a change to `photon-core` is built and tested together with
-the modules that use it; `replace` applies only to builds inside this
-repository and is ignored when a module is used as a dependency. One
-consequence: `go install <command>@<version>` refuses commands from
-`photon-plugin-runtime` (for example `cmd/engram-plugin-host`), because their
-module has `replace` directives; add the module to your own `go.mod` and use
-`go build`, or build from a clone.
+---
 
-`photon-core/tests/transportlab/bridgesim` is a separate module only because it
-needs a newer Go and quic-go; it is a test server and is not versioned.
+## Current Milestones & Roadmap
 
-How versions are chosen, what a release must contain and what may never be
-done with a published version: `VERSIONING.md`.
+| Workstream | Status | Capabilities & Next Steps |
+|---|---|---|
+| **Hexagonal Core & C ABI** | Implemented | Frozen `ports/`, encrypted `bbolt` storage, `aesgcm` & `ed25519` adapters, C ABI 1.1 (`photon_core.h`) & JNI bridge |
+| **Adaptive Resilient Transport** | Implemented | QUIC (TLS 1.3) + TCP framing adapters, TLS exporter auth, `autodial` low-latency multipath routing & `transportmanager` |
+| **P2P Transport (`adapters/pion`)** | Direct & Relay Verified | ICE + DTLS + SCTP without SDP bloat, mutual Ed25519 + DTLS channel binding; next: symmetric-NAT relay benchmarking |
+| **Secure Plugin Runtime & SDK** | Implemented (Linux sandbox) | Manifest validation, capability `Authorizer`, supervisor lifecycle state machine, framed IPC, zero-dep SDK |
+| **MLS Group E2EE & Continuity** | Core Implemented | RFC 9420 (`adapters/mlsgo`), device journal (`devlog`), Key Transparency (`kt`), durable event delivery v2; next: staged group recovery hardening |
+| **Multi-Region & Replication Benchmarks** | Next Milestone | Cross-region QUIC/TCP multipath stress benchmarks, PostgreSQL primary/replica failover validation, and encrypted media pipeline scaling |
 
-## Limitations
+---
 
-- **No standalone server.** The core network protocol grew around its first
-  server implementation — a Mattermost plugin that is not part of this
-  repository; `photon.proto` contains Mattermost entities and actions of the
-  first application built on the platform. For tests there is only the test
-  server `bridgesim`.
-- **The working transport path is QUIC only.** Autodial (the IPv6/IPv4 ×
-  QUIC/TCP ladder ending in an obfuscated transport) is implemented but not
-  wired in; there is no TCP server side; there is no obfuscated transport.
-- **Plugin process isolation exists on Linux only.**
-- **Tested platform: Linux x86-64.** Android, macOS and Windows are plans (see
-  below).
+## Contributing & Security
 
-## Roadmap (not implemented)
-
-- **Android** — packaging the core (AAR) and an Android extension runtime.
-- **Linux, macOS** — built and tested C ABI and SDK for desktop systems (Linux
-  is tested today; on macOS the core only cross-compiles).
-- **Photon Server** — a dedicated server for the protocol; a prerequisite is a
-  server-neutral protocol.
-- **Transport** — Autodial in the working path, a TCP server, an obfuscated
-  transport.
-
-## Contributing
-
-Contributions require accepting the [Contributor License Agreement](CLA.md)
-before a pull request is merged; the process is described in
-[`CONTRIBUTING.md`](CONTRIBUTING.md). Please report security issues privately
-as described in [`SECURITY.md`](SECURITY.md), not in public issues.
+Contributions require accepting the [Contributor License Agreement](CLA.md) prior to merge; see [`CONTRIBUTING.md`](CONTRIBUTING.md). Please report security vulnerabilities privately via [`SECURITY.md`](SECURITY.md) rather than opening public issues.
 
 ## License
 
-GNU Affero General Public License version 3 only (`AGPL-3.0-only`); later
-versions of the license are not offered. Copyright holder: wiloris. Full text:
-[`LICENSE`](LICENSE); notice: [`NOTICE`](NOTICE).
-
-In short (the license text prevails over this summary):
-
-- if you distribute Photon or a work based on it — including an application
-  that bundles the built core (`libphoton_core.so`), the SDK or the plugin SDK —
-  you must give recipients the complete corresponding source code under
-  `AGPL-3.0-only`;
-- if a modified version lets users interact with it over a network, you must
-  offer those users its source code (section 13);
-- derivative works are distributed under `AGPL-3.0-only` only; there are no
-  exceptions for particular products.
-
-Third-party components and their licenses:
-[`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
-
-References like `ADR-NNN` in the code and documents point to the project's
-internal decision log, which is not part of this release.
+GNU Affero General Public License version 3 only (**`AGPL-3.0-only`**); later versions are not offered. Copyright holder: `wiloris`. Full text in [`LICENSE`](LICENSE), third-party attributions in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md), and notices in [`NOTICE`](NOTICE).

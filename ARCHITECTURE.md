@@ -45,23 +45,22 @@ C ABI (photon-bindings/c) ─────► photon-core
 
 | порт | реализация в этом репозитории |
 |---|---|
-| `Transport` (+ `Connection`, `Stream`) | `adapters/quic` (рабочий путь), `adapters/tcp` (адаптер есть, в рабочий путь не подключён — §5) |
+| `Transport` (+ `Connection`, `Stream`) | `adapters/quic` и `adapters/tcp` (оркестрируются `services/autodial` и `services/transportmanager`) |
 | `Storage` | `adapters/bbolt` |
 | `Crypto` | `adapters/aesgcm` |
 | `Identity` | `adapters/ed25519` |
 | `IdentityProvider` | `adapters/googleoidc` |
+| `Media` | `adapters/mediafs` |
+| `e2ee.Engine` | `adapters/mlsgo` — MLS (RFC 9420) поверх `mls-go` |
 | `P2P` (`Session`) | `adapters/pion` — ICE + DTLS + SCTP без WebRTC-стека |
 | `Authorizer` | реализует `photon-plugin-runtime` |
-| `Media`, `Notifier` | контракты есть, отдельных адаптеров в этом репозитории нет |
+| `Notifier` | контракт в `ports/notification.go` |
 
-Сервисы ядра (`photon-core/services`): `session` (сессия протокола поверх
-транспорта), `dispatcher` (маршрутизация действий, события, жизненный цикл
-инстанса), `diag` (журнал диагностики), `localfeed`, `outbox`, `media`,
-`account`, `p2phost`, `autodial` (§5).
+Сервисы ядра (`photon-core/services`): `e2ee` & `e2eeclient` (MLS RFC 9420 + `devlog` + Key Transparency), `eventdelivery` (durable ACK v2), `recoverycatalog`, `session` (сессия протокола поверх транспорта), `dispatcher` (маршрутизация действий, события, жизненный цикл инстанса), `diag` (журнал диагностики), `localfeed`, `outbox`, `media`, `account`, `enrollment`, `p2phost`, `autodial`, `transportmanager`, `hashtags`, `socialclient`, `truststore` (§5). Реализация `e2ee.Engine` размещена в [`photon-core/adapters/mlsgo/`](photon-core/adapters/mlsgo/).
 
 ## 4. C ABI
 
-`photon-bindings/c/photon_core.h`, версия ABI **1.0**, ровно 12 функций:
+`photon-bindings/c/photon_core.h`, версия ABI **1.1** (обратно совместимая с 1.0: 12 функций без изменений):
 `Photon_GetABIVersion`, `Photon_Create`, `Photon_Destroy`,
 `Photon_SendAction`, `Photon_SetEventCallback`, `Photon_GetLastError`,
 `Photon_StringData`, `Photon_StringLen`, `Photon_FreeString`,
@@ -74,24 +73,7 @@ JSON-payload», ответ — JSON-конверт; события подпис�
 
 ## 5. Транспорт
 
-Рабочий путь ядра сегодня — **QUIC** (`adapters/quic`, quic-go v0.48) к
-одному endpoint из конфигурации. Адрес разрешается библиотекой quic-go
-(`net.ResolveUDPAddr("udp")`): для имени с A- и AAAA-записями берётся первый
-IPv4-адрес, и на другое семейство адаптер не переходит (вывод из кода, не
-замер). Обрыв без закрытия соединения обнаруживается по таймеру простоя:
-keep-alive 15 с + idle 30 с, то есть до 45 с.
-
-**Autodial** (`services/autodial`) — реализованный и покрытый тестами сервис
-выбора маршрута по лестнице
-
-```
-IPv6 QUIC → IPv4 QUIC → IPv6 TCP → IPv4 TCP → транспорт с маскировкой
-```
-
-но **к рабочему пути ядра он не подключён**: диспетчер создаёт QUIC-транспорт
-напрямую. TCP-адаптер (`adapters/tcp`, собственный формат кадров —
-`WIRE_FORMAT.md`) существует, но серверной стороны для него в этом релизе нет.
-**Транспорта с маскировкой нет** — это зарезервированная ступень.
+Рабочий путь ядра использует **QUIC** (`adapters/quic`, quic-go v0.48) и резервный **TCP** (`adapters/tcp`), управляемые через **`services/autodial`** (лестница `IPv6 QUIC → IPv4 QUIC → IPv6 TCP → IPv4 TCP`) и **`services/transportmanager`** (мульти-транспортная оркестрация, привязка к сокетам/интерфейсам и повторные переключения). Обрыв без закрытия соединения обнаруживается по таймеру простоя: keep-alive 15 с + idle 30 с, то есть до 45 с.
 
 Какой путь ядро реально использовало, видно в журнале диагностики: событие
 `transport.dial` несёт транспорт, семейство и фактический адрес
@@ -157,11 +139,10 @@ legacy-режиме) — переименование изменило бы фо
 
 | направление | состояние |
 |---|---|
-| Linux (x86-64) | ядро, C ABI, JNI, SDK и инструменты собираются и тестируются |
-| Android | ядро собирается под Android (NDK); упаковки (AAR) и среды Android-расширений в этом релизе нет — **план** |
-| macOS, Windows | ядро и runtime компилируются (кросс-компиляция); C ABI и JNI на этих ОС не собирались и не проверялись — **план** |
-| Photon Server | нет — **план**; предпосылка — нейтральный к серверу протокол (§6) |
-| Autodial в рабочем пути, TCP-сервер, маскировка | нет — **план** (§5) |
+| Linux (x86-64) | ядро, MLS E2EE (`adapters/mlsgo`), C ABI 1.1, JNI, SDK и инструменты собираются и тестируются |
+| Android | ядро собирается под Android (NDK), поддержка MLS/Keystore и сетевых интерфейсов; отдельная AAR-упаковка развивается |
+| macOS, Windows | ядро и runtime компилируются (кросс-компиляция); C ABI и JNI на этих ОС не проверялись — **план** |
+| Выделенный сервер и распределённая нагрузка | нейтральный к серверу протокол и многорегиональные нагрузочные прогоны репликации БД / транспорта — **активный этап** |
 
 Ссылки вида `ADR-NNN` в исходниках и документах ведут на внутренний журнал
 решений проекта; в первый публичный релиз он не входит.
